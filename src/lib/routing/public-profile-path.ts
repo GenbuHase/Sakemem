@@ -1,7 +1,3 @@
-export function isPublicProfilePath(pathname: string): boolean {
-  return pathname.startsWith("/profile") || pathname.startsWith("/@");
-}
-
 /** `/@username` およびその配下（opengraph-image 等）を内部の `/profile/...` へ変換する */
 export function rewriteAtUsernameToProfilePath(pathname: string): string | null {
   const match = pathname.match(/^\/@([^/]+)(\/.*)?$/);

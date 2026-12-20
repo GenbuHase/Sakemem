@@ -1,18 +1,17 @@
 /** 公開データ取得の唯一の RPC ラッパー（SECURITY DEFINER 経由）。 */
-import type { SupabaseClient } from "@supabase/supabase-js";
-import type { SakememRecord } from "@/lib/types/record";
 import type { PublicProfile } from "@/lib/profiles/types";
+import type { AppSupabaseClient } from "@/lib/supabase/database.types";
+import type { SakememRecord } from "@/lib/types/record";
 import {
   maskRecordPlace,
   sharedRecordToSakememRecord,
   type SharedRecord,
 } from "./mask-record";
 
-type PublicProfileRecordRow = Omit<SakememRecord, "user_id">;
 export const PUBLIC_PROFILE_RECORDS_PAGE_SIZE = 50;
 
 export async function fetchSharedRecord(
-  supabase: SupabaseClient,
+  supabase: AppSupabaseClient,
   username: string,
   recordId: string,
 ): Promise<SharedRecord | null> {
@@ -25,12 +24,12 @@ export async function fetchSharedRecord(
     throw new Error("共有記録の取得に失敗しました。");
   }
 
-  const row = (data as SharedRecord[] | null)?.[0];
+  const row = data?.[0];
   return row ? maskRecordPlace(row) : null;
 }
 
 export async function fetchSharedPairRecords(
-  supabase: SupabaseClient,
+  supabase: AppSupabaseClient,
   username: string,
   pairId: string,
   excludeId: string,
@@ -45,13 +44,19 @@ export async function fetchSharedPairRecords(
     throw new Error("ペア記録の取得に失敗しました。");
   }
 
-  return ((data as Omit<SharedRecord, "profile_username" | "profile_display_name" | "profile_bio" | "profile_avatar_url">[]) ?? []).map(
-    (row) => sharedRecordToSakememRecord(maskRecordPlace(row) as SharedRecord),
+  return (data ?? []).map((row) =>
+    sharedRecordToSakememRecord({
+      ...maskRecordPlace(row),
+      profile_username: username,
+      profile_display_name: "",
+      profile_bio: null,
+      profile_avatar_url: null,
+    }),
   );
 }
 
 export async function fetchPublicProfile(
-  supabase: SupabaseClient,
+  supabase: AppSupabaseClient,
   username: string,
 ): Promise<PublicProfile | null> {
   const { data, error } = await supabase.rpc("get_public_profile", {
@@ -62,11 +67,11 @@ export async function fetchPublicProfile(
     throw new Error("公開プロフィールの取得に失敗しました。");
   }
 
-  return (data as PublicProfile[] | null)?.[0] ?? null;
+  return data?.[0] ?? null;
 }
 
 export async function fetchPublicProfileRecords(
-  supabase: SupabaseClient,
+  supabase: AppSupabaseClient,
   username: string,
   {
     limit = PUBLIC_PROFILE_RECORDS_PAGE_SIZE,
@@ -86,14 +91,14 @@ export async function fetchPublicProfileRecords(
     throw new Error("公開記録の取得に失敗しました。");
   }
 
-  return ((data as PublicProfileRecordRow[]) ?? []).map((record) => ({
+  return (data ?? []).map((record) => ({
     ...maskRecordPlace(record),
     user_id: "public",
   }));
 }
 
 export async function fetchPublicProfileRecordCount(
-  supabase: SupabaseClient,
+  supabase: AppSupabaseClient,
   username: string,
 ): Promise<number> {
   const { data, error } = await supabase.rpc("get_public_profile_records_count", {

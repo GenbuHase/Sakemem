@@ -47,7 +47,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const applyUser = useCallback((nextUser: User | null) => {
     const nextUserId = nextUser?.id;
-    if (currentUserIdRef.current !== nextUserId) {
+    const isUserChanged = currentUserIdRef.current !== nextUserId;
+    if (isUserChanged) {
       currentUserIdRef.current = nextUserId;
       profileRequestRef.current += 1;
       setProfile(null);
@@ -55,19 +56,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setProfileError(null);
     }
 
-    setUser(nextUser);
+    setUser((prev) => {
+      if (!prev && !nextUser) return prev;
+      if (
+        prev &&
+        nextUser &&
+        prev.id === nextUser.id &&
+        prev.email === nextUser.email &&
+        prev.updated_at === nextUser.updated_at
+      ) {
+        return prev;
+      }
+      return nextUser;
+    });
     setStatus(nextUser ? "authenticated" : "anonymous");
   }, []);
 
   useEffect(() => {
     let active = true;
-
-    void supabase.auth.getSession().then(({ data, error }) => {
-      if (!active) return;
-
-      const nextUser = error ? null : (data.session?.user ?? null);
-      applyUser(nextUser);
-    });
 
     const {
       data: { subscription },
@@ -137,6 +143,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [applyUser, supabase]);
 
   const updateProfile = useCallback((nextProfile: Profile | null) => {
+    profileRequestRef.current += 1;
     setProfile(nextProfile);
     setProfileStatus("ready");
     setProfileError(null);

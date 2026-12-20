@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Field } from "@/components/ui/field";
 import { TextInput } from "@/components/ui/inputs";
 import type { SakeSuggestion } from "@/lib/sakenowa/types";
@@ -55,10 +55,18 @@ export function DrinkIdentityFields({
   const [subInfo, setSubInfo] = useState(defaultSubInfo);
   const [suggestionsEnabled, setSuggestionsEnabled] = useState(false);
 
+  const handleSelectSuggestion = useCallback((suggestion: SakeSuggestion) => {
+    setName(suggestion.brandName);
+    if (suggestion.breweryName) {
+      setProducer(suggestion.breweryName);
+    }
+    setSuggestionsEnabled(false);
+  }, []);
+
   const suggestions = useSakeSuggestions(
     name,
     enableSakeSuggest && suggestionsEnabled,
-    selectSuggestion,
+    handleSelectSuggestion,
   );
   const closeSuggestions = suggestions.close;
   const suggestionsOpen = suggestions.isOpen;
@@ -76,14 +84,10 @@ export function DrinkIdentityFields({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [closeSuggestions, suggestionsOpen]);
 
-  function selectSuggestion(suggestion: SakeSuggestion) {
-    setName(suggestion.brandName);
-    if (suggestion.breweryName) {
-      setProducer(suggestion.breweryName);
-    }
-    setSuggestionsEnabled(false);
-    suggestions.reset();
-  }
+  const activeDescendantId =
+    suggestions.isOpen && suggestions.highlightedIndex >= 0
+      ? `${listboxId}-option-${suggestions.highlightedIndex}`
+      : undefined;
 
   const namePlaceholderText = enableSakeSuggest
     ? "銘柄名を入力すると候補が表示されます"
@@ -105,7 +109,7 @@ export function DrinkIdentityFields({
             onChange={(event) => {
               const next = event.target.value;
               setName(next);
-              setSuggestionsEnabled(true);
+              setSuggestionsEnabled(Boolean(next.trim()));
               if (!next.trim()) {
                 suggestions.reset();
               }
@@ -119,8 +123,10 @@ export function DrinkIdentityFields({
             placeholder={namePlaceholderText}
             autoComplete="off"
             role={enableSakeSuggest ? "combobox" : undefined}
+            aria-autocomplete={enableSakeSuggest ? "list" : undefined}
             aria-expanded={enableSakeSuggest ? suggestions.isOpen : undefined}
             aria-controls={enableSakeSuggest ? listboxId : undefined}
+            aria-activedescendant={enableSakeSuggest ? activeDescendantId : undefined}
           />
         </Field>
 
@@ -133,33 +139,35 @@ export function DrinkIdentityFields({
             {suggestions.suggestions.map((suggestion, index) => (
               <li
                 key={suggestion.brandId}
+                id={`${listboxId}-option-${index}`}
                 role="option"
                 aria-selected={suggestions.highlightedIndex === index}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  handleSelectSuggestion(suggestion);
+                  suggestions.reset();
+                }}
+                className={`block w-full cursor-pointer px-3 py-2 text-left text-sm transition hover:bg-zinc-100 ${
+                  suggestions.highlightedIndex === index ? "bg-zinc-100" : ""
+                }`}
               >
-                <button
-                  type="button"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => selectSuggestion(suggestion)}
-                  className={`block w-full px-3 py-2 text-left text-sm transition hover:bg-zinc-100 ${
-                    suggestions.highlightedIndex === index ? "bg-zinc-100" : ""
-                  }`}
-                >
-                  <span className="font-medium text-zinc-900">
-                    {suggestion.brandName}
+                <span className="font-medium text-zinc-900">
+                  {suggestion.brandName}
+                </span>
+                {suggestion.breweryName ? (
+                  <span className="mt-0.5 block text-zinc-500">
+                    {suggestion.breweryName}
                   </span>
-                  {suggestion.breweryName ? (
-                    <span className="mt-0.5 block text-zinc-500">
-                      {suggestion.breweryName}
-                    </span>
-                  ) : null}
-                </button>
+                ) : null}
               </li>
             ))}
           </ul>
         ) : null}
 
         {enableSakeSuggest && suggestions.isLoading ? (
-          <p className="mt-1 text-xs text-zinc-400">候補を検索中...</p>
+          <p role="status" className="mt-1 text-xs text-zinc-400">
+            候補を検索中...
+          </p>
         ) : null}
       </div>
 

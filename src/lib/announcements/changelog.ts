@@ -1,3 +1,4 @@
+import { formatRecordDate } from "@/lib/utils/date";
 import type { Announcement } from "./types";
 
 export const announcements: Announcement[] = [
@@ -69,6 +70,5 @@ export function getLatestAnnouncement(): Announcement | null {
 }
 
 export function formatAnnouncementDate(date: string): string {
-  const [year, month, day] = date.split("-").map(Number);
-  return `${year}年${month}月${day}日`;
+  return formatRecordDate(date);
 }

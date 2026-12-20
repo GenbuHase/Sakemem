@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { SectionCard } from "@/components/ui/section-card";
 import {
   BUTTON_BASE_CLASS,
@@ -75,8 +76,8 @@ export function ProfilePublicPreviewCard({
         ) : null}
 
         <div className="pt-1">
-          <a
-            href={`/@${liveUsername}`}
+          <Link
+            href={`/@${encodeURIComponent(liveUsername)}`}
             className={cx(
               BUTTON_BASE_CLASS,
               BUTTON_VARIANT_CLASS.secondary,
@@ -84,7 +85,7 @@ export function ProfilePublicPreviewCard({
             )}
           >
             公開プロフィールを見る
-          </a>
+          </Link>
         </div>
       </div>
     </SectionCard>

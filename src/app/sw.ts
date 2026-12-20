@@ -34,6 +34,7 @@ const PRIVATE_APP_PATHS = [
   "/records",
   "/settings",
   "/onboarding",
+  "/changelog",
   "/auth/callback",
 ];
 

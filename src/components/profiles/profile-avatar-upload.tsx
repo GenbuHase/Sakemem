@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { removeAvatar, uploadAvatar } from "@/app/actions/profiles";
 import { useProfile } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
@@ -28,8 +28,14 @@ export function ProfileAvatarUpload({
   const [removing, setRemoving] = useState(false);
 
   const busy = uploading || removing;
-
   const shownUrl = previewUrl ?? avatarUrl ?? null;
+
+  useEffect(() => {
+    if (!previewUrl) return;
+    return () => {
+      URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
   async function handleFileChange(file: File | null) {
     if (!file) return;
@@ -45,31 +51,36 @@ export function ProfileAvatarUpload({
     setUploading(true);
     onUploadingChange?.(true);
 
-    const formData = new FormData();
-    formData.set("avatar", file);
-    if (avatarUrl) {
-      formData.set("previous_avatar_url", avatarUrl);
-    }
-    const result = await uploadAvatar(formData);
-
-    setUploading(false);
-    onUploadingChange?.(false);
-
-    if (result.error) {
-      setError(result.error);
-      setPreviewUrl(null);
-      return;
-    }
-
-    if (result.url) {
-      setPreviewUrl(null);
-      onAvatarUrlChange(result.url);
-      if (result.profile) {
-        updateProfileCache(result.profile);
+    try {
+      const formData = new FormData();
+      formData.set("avatar", file);
+      if (avatarUrl) {
+        formData.set("previous_avatar_url", avatarUrl);
       }
-      if (inputRef.current) {
-        inputRef.current.value = "";
+      const result = await uploadAvatar(formData);
+
+      if (result.error) {
+        setError(result.error);
+        setPreviewUrl(null);
+        return;
       }
+
+      if (result.url) {
+        setPreviewUrl(null);
+        onAvatarUrlChange(result.url);
+        if (result.profile) {
+          updateProfileCache(result.profile);
+        }
+        if (inputRef.current) {
+          inputRef.current.value = "";
+        }
+      }
+    } catch {
+      setError("画像のアップロードに失敗しました。通信環境を確認してください。");
+      setPreviewUrl(null);
+    } finally {
+      setUploading(false);
+      onUploadingChange?.(false);
     }
   }
 
@@ -80,22 +91,26 @@ export function ProfileAvatarUpload({
     setRemoving(true);
     onUploadingChange?.(true);
 
-    const result = await removeAvatar(urlToRemove);
+    try {
+      const result = await removeAvatar(urlToRemove);
 
-    setRemoving(false);
-    onUploadingChange?.(false);
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
 
-    if (result.error) {
-      setError(result.error);
-      return;
-    }
-
-    onAvatarUrlChange(null);
-    if (result.profile) {
-      updateProfileCache(result.profile);
-    }
-    if (inputRef.current) {
-      inputRef.current.value = "";
+      onAvatarUrlChange(null);
+      if (result.profile) {
+        updateProfileCache(result.profile);
+      }
+      if (inputRef.current) {
+        inputRef.current.value = "";
+      }
+    } catch {
+      setError("画像の削除に失敗しました。通信環境を確認してください。");
+    } finally {
+      setRemoving(false);
+      onUploadingChange?.(false);
     }
   }
 
@@ -141,7 +156,11 @@ export function ProfileAvatarUpload({
           </Button>
         ) : null}
         <p className="text-xs text-zinc-500">推奨: 正方形・512px 以上</p>
-        {error ? <p className="text-xs text-red-600">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="text-xs text-red-600">
+            {error}
+          </p>
+        ) : null}
       </div>
     </div>
   );

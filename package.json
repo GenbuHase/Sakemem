@@ -1,40 +1,39 @@
 {
   "name": "@genbuhase/sakemem",
-  "version": "alpha-0.5.1",
+  "version": "alpha-0.5.1.2",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
-    "@next/third-parties": "^16.3.3",
-    "@serwist/window": "^9.5.11",
+    "@next/third-parties": "^16.5.3",
+    "@serwist/turbopack": "^9.5.13",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.107.0",
-    "@vercel/og": "^1.0.2",
     "lucide-react": "^1.23.0",
-    "next": "^16.3.3",
+    "next": "^16.5.3",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "serwist": "^9.5.11",
-    "sharp": "^0.35.4"
+    "serwist": "^9.5.13",
+    "sharp": "^0.35.5"
   },
   "devDependencies": {
-    "@serwist/turbopack": "^9.5.11",
     "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
+    "@types/node": "^22.20.8",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.5",
     "esbuild": "^0.28.1",
     "eslint": "^9",
-    "eslint-config-next": "^16.3.3",
+    "eslint-config-next": "^16.5.3",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "^3.2.4"
+    "vitest": "^5.1.2"
   }
 }

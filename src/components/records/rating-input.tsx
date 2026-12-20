@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { cx } from "@/components/ui/styles";
 
 type RatingInputProps = {
@@ -12,7 +12,6 @@ type RatingInputProps = {
 const RATING_VALUES = [1, 2, 3, 4, 5] as const;
 
 export function RatingInput({ name, label, defaultValue }: RatingInputProps) {
-  const groupId = useId();
   const [selected, setSelected] = useState<number | null>(
     defaultValue ?? null,
   );
@@ -62,11 +61,9 @@ export function RatingInput({ name, label, defaultValue }: RatingInputProps) {
                 checked={selected === value}
                 onChange={() => setSelected(value)}
                 className="sr-only"
-                aria-labelledby={`${groupId}-${value}`}
+                aria-label={`${value}点`}
               />
-              <span id={`${groupId}-${value}`} aria-hidden="true">
-                ★
-              </span>
+              <span aria-hidden="true">★</span>
             </label>
           );
         })}

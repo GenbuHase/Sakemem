@@ -1,7 +1,11 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-import type { FlavorMetrics, RecordCategory, SakememRecord } from "@/lib/types/record";
-
-import type { RecordVisibility } from "@/lib/types/record";
+import type { AppSupabaseClient } from "@/lib/supabase/database.types";
+import type {
+  FlavorMetrics,
+  RecordCategory,
+  RecordVisibility,
+  SakememRecord,
+} from "@/lib/types/record";
+import { compareRecordsDesc } from "./client-cache";
 
 export type RecordWritePayload = {
   date: string;
@@ -37,8 +41,17 @@ export type RecordsPage = {
   hasMore: boolean;
 };
 
-export function serializeRecordsCursor(cursor: RecordsCursor): string {
-  return `${cursor.date}|${cursor.created_at}|${cursor.id}`;
+function toPairRpcError(
+  error: { code?: string; message?: string },
+  fallback: string,
+): Error {
+  if (
+    (error.code === "P0001" || error.code === "P0002") &&
+    error.message
+  ) {
+    return new Error(error.message);
+  }
+  return new Error(fallback);
 }
 
 export function getRecordsCursor(
@@ -52,7 +65,7 @@ export function getRecordsCursor(
 }
 
 export async function fetchRecordsPage(
-  supabase: SupabaseClient,
+  supabase: AppSupabaseClient,
   {
     cursor,
     limit = RECORDS_PAGE_SIZE,
@@ -85,7 +98,7 @@ export async function fetchRecordsPage(
     throw new Error("記録の取得に失敗しました。");
   }
 
-  const page = (data ?? []) as SakememRecord[];
+  const page = data ?? [];
   const baseRecords = page.slice(0, pageSize);
   const pairIds = [
     ...new Set(
@@ -102,31 +115,14 @@ export async function fetchRecordsPage(
 
   return {
     records: mergeRecords(baseRecords, pairedRecords),
-    nextCursor: page.length > pageSize
-      ? getRecordsCursor(baseRecords.at(-1)!)
-      : null,
+    nextCursor:
+      page.length > pageSize ? getRecordsCursor(baseRecords.at(-1)!) : null,
     hasMore: page.length > pageSize,
   };
 }
 
-export async function fetchAllRecords(
-  supabase: SupabaseClient,
-): Promise<SakememRecord[]> {
-  const { data, error } = await supabase
-    .from(RECORDS_TABLE)
-    .select("*")
-    .order("date", { ascending: false })
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    throw new Error("記録の取得に失敗しました。");
-  }
-
-  return (data ?? []) as SakememRecord[];
-}
-
 export async function fetchRecordById(
-  supabase: SupabaseClient,
+  supabase: AppSupabaseClient,
   id: string,
 ): Promise<SakememRecord | null> {
   const { data, error } = await supabase
@@ -139,11 +135,11 @@ export async function fetchRecordById(
     throw new Error("記録の取得に失敗しました。");
   }
 
-  return (data as SakememRecord | null) ?? null;
+  return data ?? null;
 }
 
 export async function fetchRecordsByPairId(
-  supabase: SupabaseClient,
+  supabase: AppSupabaseClient,
   pairId: string,
 ): Promise<SakememRecord[]> {
   const { data, error } = await supabase
@@ -155,11 +151,11 @@ export async function fetchRecordsByPairId(
     throw new Error("ペア情報の取得に失敗しました。");
   }
 
-  return (data ?? []) as SakememRecord[];
+  return data ?? [];
 }
 
 export async function fetchRecordsByPairIds(
-  supabase: SupabaseClient,
+  supabase: AppSupabaseClient,
   pairIds: string[],
 ): Promise<SakememRecord[]> {
   if (pairIds.length === 0) {
@@ -175,11 +171,11 @@ export async function fetchRecordsByPairIds(
     throw new Error("ペア情報の取得に失敗しました。");
   }
 
-  return (data ?? []) as SakememRecord[];
+  return data ?? [];
 }
 
 export async function fetchUnpairedOppositeRecords(
-  supabase: SupabaseClient,
+  supabase: AppSupabaseClient,
   category: RecordCategory,
   limit = 100,
 ): Promise<SakememRecord[]> {
@@ -199,7 +195,7 @@ export async function fetchUnpairedOppositeRecords(
     throw new Error("ペア候補の取得に失敗しました。");
   }
 
-  return (data ?? []) as SakememRecord[];
+  return data ?? [];
 }
 
 function mergeRecords(
@@ -207,16 +203,11 @@ function mergeRecords(
 ): SakememRecord[] {
   const byId = new Map<string, SakememRecord>();
   recordGroups.flat().forEach((record) => byId.set(record.id, record));
-  return Array.from(byId.values()).toSorted(
-    (a, b) =>
-      b.date.localeCompare(a.date) ||
-      b.created_at.localeCompare(a.created_at) ||
-      b.id.localeCompare(a.id),
-  );
+  return Array.from(byId.values()).toSorted(compareRecordsDesc);
 }
 
 export async function insertRecords(
-  supabase: SupabaseClient,
+  supabase: AppSupabaseClient,
   records: RecordInsert[],
 ): Promise<SakememRecord[]> {
   const { data, error } = await supabase
@@ -228,11 +219,11 @@ export async function insertRecords(
     throw new Error("記録の保存に失敗しました。");
   }
 
-  return (data ?? []) as SakememRecord[];
+  return data ?? [];
 }
 
 export async function updateRecordById(
-  supabase: SupabaseClient,
+  supabase: AppSupabaseClient,
   id: string,
   patch: RecordWritePayload,
 ): Promise<SakememRecord> {
@@ -247,77 +238,55 @@ export async function updateRecordById(
     throw new Error("記録の更新に失敗しました。");
   }
 
-  return data as SakememRecord;
+  return data;
 }
 
-export async function deleteRecordById(
-  supabase: SupabaseClient,
-  id: string,
-): Promise<void> {
-  const { error } = await supabase.from(RECORDS_TABLE).delete().eq("id", id);
+export async function linkRecordPairRpc(
+  supabase: AppSupabaseClient,
+  recordId: string,
+  partnerId: string,
+): Promise<SakememRecord[]> {
+  const { data, error } = await supabase.rpc("link_record_pair", {
+    p_record_id: recordId,
+    p_partner_id: partnerId,
+  });
 
   if (error) {
-    throw new Error("記録の削除に失敗しました。");
+    throw toPairRpcError(error, "ペアの設定に失敗しました。");
   }
+
+  return data ?? [];
 }
 
-export async function setRecordsPairId(
-  supabase: SupabaseClient,
-  ids: string[],
-  pairId: string | null,
-): Promise<void> {
-  const { error } = await supabase
-    .from(RECORDS_TABLE)
-    .update({ pair_id: pairId })
-    .in("id", ids);
+export async function unlinkRecordPairRpc(
+  supabase: AppSupabaseClient,
+  recordId: string,
+): Promise<SakememRecord[]> {
+  const { data, error } = await supabase.rpc("unlink_record_pair", {
+    p_record_id: recordId,
+  });
 
   if (error) {
-    throw new Error("ペアの更新に失敗しました。");
+    throw toPairRpcError(error, "ペアの解除に失敗しました。");
   }
+
+  return data ?? [];
 }
 
-export async function mergePairIds(
-  supabase: SupabaseClient,
-  fromPairId: string,
-  toPairId: string,
-): Promise<void> {
-  const { error } = await supabase
-    .from(RECORDS_TABLE)
-    .update({ pair_id: toPairId })
-    .eq("pair_id", fromPairId);
+export async function deleteRecordWithPairCleanupRpc(
+  supabase: AppSupabaseClient,
+  recordId: string,
+): Promise<SakememRecord[]> {
+  const { data, error } = await supabase.rpc(
+    "delete_record_with_pair_cleanup",
+    {
+      p_record_id: recordId,
+    },
+  );
 
   if (error) {
-    throw new Error("ペアの統合に失敗しました。");
-  }
-}
-
-/**
- * 指定 pair_id を持つレコードが 1 件以下になった場合に pair_id を解除する。
- * （ペアの片方が削除/解除されると残った 1 件は単独記録に戻す仕様）
- */
-export async function clearOrphanedPair(
-  supabase: SupabaseClient,
-  pairId: string,
-): Promise<void> {
-  const { data, error } = await supabase
-    .from(RECORDS_TABLE)
-    .select("id")
-    .eq("pair_id", pairId);
-
-  if (error) {
-    throw new Error("ペア情報の取得に失敗しました。");
+    throw toPairRpcError(error, "記録の削除に失敗しました。");
   }
 
-  if ((data ?? []).length > 1) {
-    return;
-  }
-
-  const { error: updateError } = await supabase
-    .from(RECORDS_TABLE)
-    .update({ pair_id: null })
-    .eq("pair_id", pairId);
-
-  if (updateError) {
-    throw new Error("ペアの解除に失敗しました。");
-  }
+  return data ?? [];
 }

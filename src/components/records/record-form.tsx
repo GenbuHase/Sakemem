@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import {
   createRecords,
   type RecordActionState,
@@ -24,42 +24,42 @@ import { RecordCoreFields } from "./record-core-fields";
 const initialState: RecordActionState | null = null;
 
 export function RecordForm() {
-  const [state, formAction, pending] = useActionState(
-    createRecords,
-    initialState,
-  );
   const { status, loadRecords, upsertRecords } = useRecords();
   const router = useRouter();
-  const handledResultRef = useRef<RecordActionState | null>(null);
+  const [date, setDate] = useState("");
   const [category, setCategory] = useState<RecordCategory>("japanese-sake");
   const [includePairFood, setIncludePairFood] = useState(false);
   const [pairFoodCount, setPairFoodCount] = useState(1);
 
-  const isFood = isFoodCategory(category);
-
+  // SSR（UTC）とブラウザ（JST 等）の差異による Hydration Mismatch を避けるためマウント後に設定
   useEffect(() => {
-    if (
-      state?.error ||
-      !state?.records ||
-      handledResultRef.current === state
-    ) {
-      return;
-    }
+    const timer = window.setTimeout(() => {
+      setDate((current) => current || getTodayDateString());
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
-    handledResultRef.current = state;
-    const createdRecords = state.records;
-
-    async function syncRecords() {
+  async function submitAction(
+    prevState: RecordActionState | null,
+    formData: FormData,
+  ): Promise<RecordActionState> {
+    const result = await createRecords(prevState, formData);
+    if (!result.error && result.records) {
       if (status !== "ready") {
         await loadRecords({ force: true }).catch(() => undefined);
       }
-
-      upsertRecords(createdRecords);
+      upsertRecords(result.records);
       router.replace("/records");
     }
+    return result;
+  }
 
-    void syncRecords();
-  }, [loadRecords, router, state, status, upsertRecords]);
+  const [state, formAction, pending] = useActionState(
+    submitAction,
+    initialState,
+  );
+
+  const isFood = isFoodCategory(category);
 
   return (
     <form action={formAction} className="space-y-6">
@@ -71,7 +71,8 @@ export function RecordForm() {
             type="date"
             label="日付"
             required
-            defaultValue={getTodayDateString()}
+            value={date}
+            onChange={(event) => setDate(event.target.value)}
           />
           <TextInput
             id="place"
@@ -102,7 +103,6 @@ export function RecordForm() {
           </Select>
 
           <RecordCoreFields
-            key={category}
             prefix="record"
             category={category}
             enableSakeSuggest={category === "japanese-sake"}

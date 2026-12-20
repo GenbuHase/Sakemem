@@ -25,6 +25,10 @@ export function SpaEditLink({
       return;
     }
 
+    if (window.location.pathname !== "/records") {
+      return;
+    }
+
     event.preventDefault();
     window.history.pushState(null, "", href);
     window.scrollTo({ top: 0, behavior: "instant" });

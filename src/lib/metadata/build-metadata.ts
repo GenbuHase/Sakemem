@@ -11,7 +11,7 @@ export function buildPageMetadata(input: {
   const url = new URL(input.path, base);
 
   return {
-    title: input.title,
+    title: { absolute: input.title },
     description: input.description,
     alternates: { canonical: url.pathname },
     openGraph: {

@@ -1,7 +1,7 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
-import { buildRecordShareUrl } from "@/lib/sharing/build-share-url";
 import {
   buildShareText,
   getPairFoodNames,
@@ -15,13 +15,22 @@ type ShareButtonProps = {
   pairRecords?: SakememRecord[];
 };
 
+const subscribeNoop = () => () => {};
+const getCanNativeShareSnapshot = () =>
+  typeof navigator !== "undefined" && typeof navigator.share === "function";
+const getServerSnapshot = () => false;
+
 export function ShareButton({
   record,
   username,
   pairRecords = [],
 }: ShareButtonProps) {
   const { copied, copy } = useCopyFeedback();
-  const shareUrl = buildRecordShareUrl(username, record.id);
+  const canNativeShare = useSyncExternalStore(
+    subscribeNoop,
+    getCanNativeShareSnapshot,
+    getServerSnapshot,
+  );
   const shareText = buildShareText({
     record,
     username,
@@ -35,11 +44,14 @@ export function ShareButton({
 
   async function nativeShare() {
     if (!navigator.share) return;
-    await navigator.share({
-      title: record.name,
-      text: shareText,
-      url: shareUrl,
-    });
+    try {
+      await navigator.share({
+        title: record.name,
+        text: shareText,
+      });
+    } catch {
+      // ユーザーによるキャンセル（AbortError）等は無視する
+    }
   }
 
   return (
@@ -55,7 +67,7 @@ export function ShareButton({
       >
         {copied ? "コピーしました" : "共有文をコピー"}
       </Button>
-      {typeof navigator !== "undefined" && "share" in navigator ? (
+      {canNativeShare ? (
         <Button
           type="button"
           variant="secondary"

@@ -3,8 +3,7 @@ import { ChangelogList } from "@/components/announcements/changelog-list";
 import { PageHeader } from "@/components/ui/page-header";
 
 export const metadata: Metadata = {
-  title: "更新情報 | Sakemem",
-  robots: { index: false, follow: false },
+  title: "更新情報",
 };
 
 export default function ChangelogPage() {

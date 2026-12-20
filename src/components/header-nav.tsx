@@ -1,11 +1,11 @@
 "use client";
 
+import { Menu, X } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useId, useState, type Dispatch, type SetStateAction } from "react";
 import { HeaderUserMenu } from "@/components/header-user-menu";
 import { Button, LinkButton } from "@/components/ui/button";
 import { cx, MOBILE_NAV_LINK_CLASS, NAV_LINK_CLASS } from "@/components/ui/styles";
+import { useDisclosureMenu } from "@/lib/hooks/use-disclosure-menu";
 
 type HeaderUserProfile = {
   displayName: string;
@@ -21,11 +21,6 @@ type HeaderNavProps = {
   userProfile?: HeaderUserProfile | null;
 };
 
-type MenuState = {
-  open: boolean;
-  pathname: string;
-};
-
 export function HeaderNav({
   isLoggedIn,
   loading = false,
@@ -33,36 +28,13 @@ export function HeaderNav({
   signOutPending = false,
   userProfile,
 }: HeaderNavProps) {
-  const pathname = usePathname();
-  const [menuState, setMenuState] = useState<MenuState>({
-    open: false,
-    pathname,
-  });
-  const menuId = useId();
-  const menuOpen = menuState.open && menuState.pathname === pathname;
-  const setMenuOpen: Dispatch<SetStateAction<boolean>> = (value) => {
-    setMenuState((current) => {
-      const nextOpen =
-        typeof value === "function" ? value(current.open) : value;
-
-      return { open: nextOpen, pathname };
-    });
-  };
-
-  useEffect(() => {
-    if (!menuOpen) {
-      return;
-    }
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMenuState({ open: false, pathname });
-      }
-    };
-
-    document.addEventListener("keydown", handleEscape);
-    return () => document.removeEventListener("keydown", handleEscape);
-  }, [menuOpen, pathname]);
+  const {
+    menuId,
+    triggerRef,
+    isOpen: menuOpen,
+    close: closeMenu,
+    toggle: toggleMenu,
+  } = useDisclosureMenu<HTMLButtonElement>();
 
   if (loading) {
     return (
@@ -92,9 +64,10 @@ export function HeaderNav({
 
         <MobileMenu
           menuId={menuId}
+          triggerRef={triggerRef}
           open={menuOpen}
-          onClose={() => setMenuOpen(false)}
-          onToggle={() => setMenuOpen((current) => !current)}
+          onClose={closeMenu}
+          onToggle={toggleMenu}
         >
           <LinkButton
             href="/login"
@@ -102,7 +75,7 @@ export function HeaderNav({
             size="sm"
             fullWidth
             className="whitespace-nowrap"
-            onClick={() => setMenuOpen(false)}
+            onClick={closeMenu}
           >
             ログイン
           </LinkButton>
@@ -111,7 +84,7 @@ export function HeaderNav({
             size="sm"
             fullWidth
             className="whitespace-nowrap"
-            onClick={() => setMenuOpen(false)}
+            onClick={closeMenu}
           >
             新規登録
           </LinkButton>
@@ -164,28 +137,20 @@ export function HeaderNav({
         ) : null}
         <MobileMenu
           menuId={menuId}
+          triggerRef={triggerRef}
           open={menuOpen}
-          onClose={() => setMenuOpen(false)}
-          onToggle={() => setMenuOpen((current) => !current)}
+          onClose={closeMenu}
+          onToggle={toggleMenu}
         >
-          <MobileNavLink
-            href="/records"
-            onNavigate={() => setMenuOpen(false)}
-          >
+          <MobileNavLink href="/records" onNavigate={closeMenu}>
             タイムライン
           </MobileNavLink>
           {!userProfile ? (
-            <MobileNavLink
-              href="/settings/profile"
-              onNavigate={() => setMenuOpen(false)}
-            >
+            <MobileNavLink href="/settings/profile" onNavigate={closeMenu}>
               プロフィール設定
             </MobileNavLink>
           ) : null}
-          <MobileNavLink
-            href="/changelog"
-            onNavigate={() => setMenuOpen(false)}
-          >
+          <MobileNavLink href="/changelog" onNavigate={closeMenu}>
             更新情報
           </MobileNavLink>
           <LinkButton
@@ -193,7 +158,7 @@ export function HeaderNav({
             size="sm"
             fullWidth
             className="whitespace-nowrap"
-            onClick={() => setMenuOpen(false)}
+            onClick={closeMenu}
           >
             記録する
           </LinkButton>
@@ -218,12 +183,14 @@ export function HeaderNav({
 
 function MobileMenu({
   menuId,
+  triggerRef,
   open,
   onClose,
   onToggle,
   children,
 }: {
   menuId: string;
+  triggerRef: React.RefObject<HTMLButtonElement | null>;
   open: boolean;
   onClose: () => void;
   onToggle: () => void;
@@ -232,6 +199,7 @@ function MobileMenu({
   return (
     <div className="relative sm:hidden">
       <button
+        ref={triggerRef}
         type="button"
         className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-zinc-700 transition hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300"
         aria-expanded={open}
@@ -239,24 +207,26 @@ function MobileMenu({
         aria-label={open ? "メニューを閉じる" : "メニューを開く"}
         onClick={onToggle}
       >
-        {open ? <CloseIcon /> : <MenuIcon />}
+        {open ? (
+          <X className="h-5 w-5" aria-hidden="true" />
+        ) : (
+          <Menu className="h-5 w-5" aria-hidden="true" />
+        )}
       </button>
 
       {open ? (
         <>
-          <button
-            type="button"
+          <div
+            aria-hidden="true"
             className="fixed inset-0 top-14 z-40"
-            aria-label="メニューを閉じる"
             onClick={onClose}
           />
-          <nav
+          <div
             id={menuId}
-            aria-label="メインメニュー"
             className="absolute right-0 z-50 mt-2 w-52 rounded-xl border border-zinc-200 bg-white p-2 shadow-lg"
           >
             <div className="flex flex-col gap-1">{children}</div>
-          </nav>
+          </div>
         </>
       ) : null}
     </div>
@@ -303,43 +273,5 @@ function MobileNavLink({
     >
       {children}
     </Link>
-  );
-}
-
-function MenuIcon() {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 20 20"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M3 5h14M3 10h14M3 15h14"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function CloseIcon() {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 20 20"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="m5 5 10 10M15 5 5 15"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    </svg>
   );
 }

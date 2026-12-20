@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import {
   updateRecord,
   type RecordActionState,
@@ -27,20 +27,26 @@ type EditRecordFormProps = {
 };
 
 export function EditRecordForm({ record }: EditRecordFormProps) {
-  const [state, formAction, pending] = useActionState(
-    updateRecord,
-    initialState,
-  );
   const { upsertRecords } = useRecords();
   const router = useRouter();
   const [category, setCategory] = useState<RecordCategory>(record.category);
 
-  useEffect(() => {
-    if (state?.error || !state?.records) return;
+  async function submitAction(
+    prevState: RecordActionState | null,
+    formData: FormData,
+  ): Promise<RecordActionState> {
+    const result = await updateRecord(prevState, formData);
+    if (!result.error && result.records) {
+      upsertRecords(result.records);
+      router.replace("/records");
+    }
+    return result;
+  }
 
-    upsertRecords(state.records);
-    router.replace("/records");
-  }, [router, state, upsertRecords]);
+  const [state, formAction, pending] = useActionState(
+    submitAction,
+    initialState,
+  );
 
   const isFood = isFoodCategory(record.category);
   const categoryOptions = isFood
@@ -97,7 +103,6 @@ export function EditRecordForm({ record }: EditRecordFormProps) {
           </Select>
 
           <RecordCoreFields
-            key={category}
             prefix="record"
             category={category}
             enableSakeSuggest={category === "japanese-sake"}

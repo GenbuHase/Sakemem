@@ -13,6 +13,11 @@ type UsernameFieldProps = {
   onUsernameChange?: (username: string) => void;
 };
 
+type AvailabilityCheckResult = {
+  username: string;
+  status: "available" | "taken" | "error";
+};
+
 export function UsernameField({
   defaultValue = "",
   originalUsername,
@@ -23,10 +28,9 @@ export function UsernameField({
   const [supabase] = useState(createClient);
   const [value, setValue] = useState(defaultValue);
   const [debouncedValue, setDebouncedValue] = useState(defaultValue);
-  const [availabilityMessage, setAvailabilityMessage] = useState<string | null>(
+  const [checkResult, setCheckResult] = useState<AvailabilityCheckResult | null>(
     null,
   );
-  const [checkedValue, setCheckedValue] = useState(defaultValue);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedValue(value), 400);
@@ -36,54 +40,64 @@ export function UsernameField({
   const trimmed = value.trim();
   const debouncedTrimmed = debouncedValue.trim();
   const formatError = validateUsernameFormat(trimmed);
-  const isUnchanged =
-    Boolean(originalUsername) && debouncedTrimmed === originalUsername;
+  const isUnchanged = Boolean(originalUsername) && trimmed === originalUsername;
   const shouldCheck = Boolean(
-    !formatError && !isUnchanged && debouncedTrimmed && user,
+    !formatError &&
+      !(Boolean(originalUsername) && debouncedTrimmed === originalUsername) &&
+      debouncedTrimmed &&
+      user,
   );
-  const checking = shouldCheck && checkedValue !== debouncedTrimmed;
+  const checking =
+    shouldCheck &&
+    debouncedTrimmed === trimmed &&
+    checkResult?.username !== debouncedTrimmed;
 
   useEffect(() => {
-    if (formatError || isUnchanged || !debouncedTrimmed || !user) {
+    if (!shouldCheck || !user) {
       return;
     }
 
     let active = true;
 
-    void isUsernameAvailable(supabase, debouncedTrimmed, user.id)
+    void isUsernameAvailable(supabase, debouncedTrimmed)
       .then((available) => {
         if (!active) return;
-        setAvailabilityMessage(
-          available
-            ? "このユーザー名は使用できます"
-            : "このユーザー名は使用されています",
-        );
+        setCheckResult({
+          username: debouncedTrimmed,
+          status: available ? "available" : "taken",
+        });
       })
       .catch(() => {
         if (active) {
-          setAvailabilityMessage("ユーザー名を確認できませんでした");
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setCheckedValue(debouncedTrimmed);
+          setCheckResult({
+            username: debouncedTrimmed,
+            status: "error",
+          });
         }
       });
 
     return () => {
       active = false;
     };
-  }, [debouncedTrimmed, formatError, isUnchanged, supabase, user]);
+  }, [debouncedTrimmed, shouldCheck, supabase, user]);
 
-  const message =
-    formatError ??
-    (originalUsername && trimmed === originalUsername
-      ? null
-      : availabilityMessage);
+  const matchedResult =
+    !isUnchanged && checkResult?.username === trimmed ? checkResult : null;
+
   const displayedMessage =
-    checking && !formatError ? "確認中..." : message;
-  const invalid = Boolean(
-    formatError || message === "このユーザー名は使用されています",
+    formatError ??
+    (checking
+      ? "確認中..."
+      : matchedResult?.status === "available"
+        ? "このユーザー名は使用できます"
+        : matchedResult?.status === "taken"
+          ? "このユーザー名は使用されています"
+          : matchedResult?.status === "error"
+            ? "ユーザー名を確認できませんでした"
+            : null);
+
+  const isError = Boolean(
+    formatError || matchedResult?.status === "taken",
   );
 
   return (
@@ -96,21 +110,22 @@ export function UsernameField({
         value={value}
         onChange={(event) => {
           setValue(event.target.value);
-          setAvailabilityMessage(null);
           onUsernameChange?.(event.target.value);
         }}
         autoComplete="username"
         aria-describedby={displayedMessage ? messageId : undefined}
-        aria-invalid={invalid}
+        aria-invalid={isError}
       />
       {displayedMessage ? (
         <p
           id={messageId}
-          role="status"
+          role={isError ? "alert" : "status"}
           className={`text-xs ${
-            displayedMessage.includes("使用できます")
-              ? "text-emerald-600"
-              : "text-zinc-500"
+            isError
+              ? "text-red-600"
+              : matchedResult?.status === "available"
+                ? "text-emerald-600"
+                : "text-zinc-500"
           }`}
         >
           {displayedMessage}

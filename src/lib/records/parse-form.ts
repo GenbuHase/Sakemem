@@ -15,6 +15,24 @@ import type { RecordWritePayload } from "./repository";
 
 const MIN_RATING = 1;
 const MAX_RATING = 5;
+const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export function isValidRecordDate(value: string): boolean {
+  const match = ISO_DATE_PATTERN.exec(value);
+  if (!match) return false;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
 
 export function parseString(formData: FormData, fieldName: string): string {
   return String(formData.get(fieldName) ?? "").trim();
@@ -58,9 +76,13 @@ export function parseFlavorMetrics(
   formData: FormData,
   prefix: string,
   category: RecordCategory,
+  resolvedStyle?: string | null,
 ): FlavorMetrics {
   const metrics: FlavorMetrics = {};
-  const style = parseRecordStyle(formData, prefix, category);
+  const style =
+    resolvedStyle !== undefined
+      ? resolvedStyle
+      : parseRecordStyle(formData, prefix, category);
 
   for (const { key } of getFlavorMetricDefs(category, style)) {
     const raw = formData.get(`${prefix}_flavor_${key}`);
@@ -81,10 +103,6 @@ export function parseRecordCategory(value: string): RecordCategory | null {
     : null;
 }
 
-/**
- * フォームから 1 件分のレコード書き込みペイロードを構築する。
- * date / category / name の必須・型を検証して返す。
- */
 export function parsePlace(formData: FormData): string | null {
   return parseOptionalText(formData, "place");
 }
@@ -103,6 +121,9 @@ export function parseHidePlaceWhenShared(formData: FormData): boolean {
   return formData.get("hide_place_when_shared") === "on";
 }
 
+/**
+ * フォームから 1 件分のレコード書き込みペイロードを構築する。
+ */
 export function parseRecordWritePayload(
   formData: FormData,
   options: {
@@ -114,6 +135,7 @@ export function parseRecordWritePayload(
   },
 ): RecordWritePayload {
   const { prefix, date, category, name, place } = options;
+  const style = parseRecordStyle(formData, prefix, category);
 
   return {
     date,
@@ -122,11 +144,11 @@ export function parseRecordWritePayload(
     producer: isFoodCategory(category)
       ? null
       : parseOptionalText(formData, `${prefix}_producer`),
-    style: parseRecordStyle(formData, prefix, category),
+    style,
     sub_info: parseOptionalText(formData, `${prefix}_sub_info`),
-    place: place ?? parsePlace(formData),
+    place: place !== undefined ? place : parsePlace(formData),
     rating: parseOptionalRating(formData, `${prefix}_rating`),
-    flavor_metrics: parseFlavorMetrics(formData, prefix, category),
+    flavor_metrics: parseFlavorMetrics(formData, prefix, category, style),
     comment: parseOptionalText(formData, `${prefix}_comment`),
     visibility: parseRecordVisibility(formData),
     hide_place_when_shared: parseHidePlaceWhenShared(formData),

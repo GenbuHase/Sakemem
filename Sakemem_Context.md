@@ -13,14 +13,15 @@
 | :--- | :--- |
 | **Frontend** | Next.js 16（App Router）、React 19、Tailwind CSS 4 |
 | **Backend / API** | Next.js Server Actions、Route Handlers（`/api/sakenowa/suggest`） |
-| **認証ルーティング** | `src/proxy.ts`（Next.js 16 の Proxy。セッション更新、`/records`・`/settings`・`/onboarding` 保護、`/@username` rewrite） |
+| **認証ルーティング** | `src/proxy.ts`（Next.js 16 の Proxy。`/@username` 配下の内部 rewrite 専用。認証ガードは `AuthProvider` / `AuthenticatedApp` と Server Action 内の `requireUser()` + RLS で実施） |
 | **Database / Auth** | Supabase（PostgreSQL + Supabase Auth、`@supabase/ssr`） |
 | **External API** | [さけのわAPI](https://sakenowa.com)（日本酒選択時の銘柄・蔵元サジェスト） |
-| **OG 画像** | `@vercel/og`（共有ページの動的 OG 画像生成） |
+| **OG 画像** | `next/og`（`ImageResponse` による共有ページの動的 OG 画像生成） |
 | **画像処理** | `sharp`（プロフィール画像のリサイズ・WebP 化） |
-| **設定** | `next.config.ts` — Server Action `bodySizeLimit` / `proxyClientMaxBodySize` を `3mb`（プロフィール画像アップロード用） |
+| **PWA** | Serwist（`@serwist/turbopack`、`serwist`） |
+| **設定** | `next.config.ts` — Server Action `bodySizeLimit` を `3mb`（プロフィール画像アップロード用） |
 | **テスト** | Vitest（`npm test`） |
-| **CI** | GitHub Actions（lint → test → build） |
+| **CI** | GitHub Actions（lint → typecheck → test → build、Node.js 22） |
 
 ## 3. 要件定義 & 機能要件（マルチユーザー対応）
 
@@ -85,7 +86,7 @@
 | `created_at` | timestamptz | NOT NULL, default: `now()` | 作成日時 |
 | `updated_at` | timestamptz | NOT NULL, default: `now()` | 更新日時 |
 
-**公開データ取得:** `anon` に `records` へ広い SELECT を付けず、SECURITY DEFINER RPC（`get_shared_record`, `get_public_profile`, `get_public_profile_records`, `get_shared_pair_records`）で公開フィールドのみ返す。
+**公開データ取得・認証 RPC:** `anon` に `records` / `profiles` への直接 SELECT を許可せず、SECURITY DEFINER RPC（`get_shared_record`, `get_public_profile`（`id` 非露出）, `get_public_profile_records`, `get_public_profile_records_count`, `get_shared_pair_records`）で公開フィールドのみ返す。ユーザー名重複確認は `authenticated` 専用の `check_username_available(p_username)`（内部で `auth.uid()` を参照）。ペア操作（`link_record_pair` / `unlink_record_pair` / `delete_record_with_pair_cleanup`）は SECURITY INVOKER RPC により単一トランザクションで整合性を確保する。
 
 ### カテゴリ一覧（`category`）
 
@@ -148,11 +149,14 @@
 | `/records/[id]/edit` | 記録編集・ペアリング管理・削除・公開範囲設定 |
 | `/onboarding/profile` | 初回プロフィール設定（username 必須） |
 | `/settings/profile` | プロフィール編集（username / 表示名 / 画像 / bio） |
-| `/@{username}` | 公開プロフィール（内部: `/profile/[username]`。`public` 記録のみ） |
+| `/changelog` | 更新情報一覧 |
+| `/@{username}` | 公開プロフィール（内部: `/profile/[username]`。`public` 記録のみ・50件ページング） |
 | `/@{username}/{id}` | 記録共有ページ（`unlisted` / `public`。閲覧専用） |
+| `/~offline` | オフラインフォールバックページ |
+| `/serwist/[path]` | Serwist Service Worker 配信エンドポイント |
 | `/api/sakenowa/suggest` | さけのわ API プロキシ（`?q=`） |
 
-`/@username` 形式は `src/proxy.ts`（middleware）が `/profile/[username]` へ rewrite する。公開ページは SSR + `generateMetadata` + `opengraph-image.tsx`。
+`/@username` 形式は `src/proxy.ts` が `/profile/[username]` へ rewrite する。公開ページは SSR + `generateMetadata` + `opengraph-image.tsx`。認証済み画面・サイト画面は静的シェル + クライアント Supabase 構成（詳細は [docs/performance-improvement.md](./docs/performance-improvement.md)）。
 
 ### 主要なコード配置
 
@@ -221,7 +225,7 @@ src/
 
 ### 関連ファイル
 
-- **マイグレーション:** `supabase/migrations/001_create_records.sql` 〜 `005_sharing_and_profiles.sql`
+- **マイグレーション:** `supabase/migrations/` 配下の全 SQL ファイル（`001_create_records.sql` 〜 `005_sharing_and_profiles.sql`、`20260828115745_secure_public_sharing_rpcs.sql`、`20260828125036_add_public_profile_record_count.sql`、`20261220141500_harden_security_and_pair_rpcs.sql`）
 - **共有機能ドキュメント:** `docs/sharing-feature.md`, `docs/sharing-implementation-plan.md`
 - **環境変数テンプレート:** `.env.example`
 - **セットアップ・デプロイ手順:** `README.md`（ローカル確認は implementation-plan §15）

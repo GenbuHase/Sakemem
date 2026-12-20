@@ -11,9 +11,9 @@ import {
   truncateOgText,
 } from "@/lib/metadata/og-image-utils";
 import { siteName } from "@/lib/metadata/site";
-import { getPublicProfilePageData } from "@/lib/sharing/public-data";
+import { getPublicProfileSummary } from "@/lib/sharing/public-data";
 
-export const runtime = "nodejs";
+export const alt = "Sakemem 公開プロフィール";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -23,7 +23,7 @@ type Props = {
 
 export default async function Image({ params }: Props) {
   const { username } = await params;
-  const { profile, totalRecords } = await getPublicProfilePageData(username);
+  const { profile, totalRecords } = await getPublicProfileSummary(username);
 
   if (!profile) {
     return new ImageResponse(
