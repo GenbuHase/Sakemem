@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState, useId, useMemo, useState } from "react";
+import { startTransition, useActionState, useEffect, useId, useMemo, useState } from "react";
 import {
   updateRecord,
   type RecordActionState,
@@ -19,8 +19,11 @@ import {
 } from "@/lib/constants/categories";
 import { buildHistorySuggestions } from "@/lib/records/history-suggestions";
 import { RECORD_FIELD_MAX_LENGTHS } from "@/lib/records/parse-form";
+import { signRecordImageUrls } from "@/lib/records/record-image";
+import { createClient } from "@/lib/supabase/client";
 import type { RecordCategory, SakememRecord } from "@/lib/types/record";
 import { RecordCoreFields } from "./record-core-fields";
+import { RecordImageUpload } from "./record-image-upload";
 
 const initialState: RecordActionState | null = null;
 
@@ -29,14 +32,32 @@ type EditRecordFormProps = {
 };
 
 export function EditRecordForm({ record }: EditRecordFormProps) {
+  const [supabase] = useState(createClient);
   const { records, upsertRecords } = useRecords();
   const router = useRouter();
   const placeListId = useId();
   const [category, setCategory] = useState<RecordCategory>(record.category);
+  const [initialPreviewUrl, setInitialPreviewUrl] = useState<string | null>(null);
+  const [imageUploading, setImageUploading] = useState(false);
   const suggestions = useMemo(
     () => buildHistorySuggestions(records, category),
     [category, records],
   );
+
+  useEffect(() => {
+    if (!record.image_path) return;
+    let active = true;
+    void signRecordImageUrls(supabase, [record.image_path])
+      .then((urls) => {
+        if (active && record.image_path && urls[record.image_path]) {
+          setInitialPreviewUrl(urls[record.image_path]);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [record.image_path, supabase]);
 
   async function submitAction(
     prevState: RecordActionState | null,
@@ -149,6 +170,14 @@ export function EditRecordForm({ record }: EditRecordFormProps) {
         </div>
       </SectionCard>
 
+      <SectionCard title="写真">
+        <RecordImageUpload
+          initialImagePath={record.image_path ?? null}
+          initialPreviewUrl={initialPreviewUrl}
+          onUploadingChange={setImageUploading}
+        />
+      </SectionCard>
+
       <SectionCard title="公開設定">
         <VisibilitySelector
           defaultValue={record.visibility ?? "private"}
@@ -160,8 +189,17 @@ export function EditRecordForm({ record }: EditRecordFormProps) {
         <FormMessage variant="error">{state.error}</FormMessage>
       ) : null}
 
-      <Button type="submit" fullWidth size="lg" disabled={pending}>
-        {pending ? "更新中..." : "変更を保存"}
+      <Button
+        type="submit"
+        fullWidth
+        size="lg"
+        disabled={pending || imageUploading}
+      >
+        {pending
+          ? "更新中..."
+          : imageUploading
+            ? "写真をアップロード中..."
+            : "変更を保存"}
       </Button>
     </form>
   );

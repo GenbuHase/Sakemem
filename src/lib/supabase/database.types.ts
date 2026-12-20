@@ -25,6 +25,7 @@ type RecordInsertRow = {
   comment?: string | null;
   visibility?: RecordVisibility;
   hide_place_when_shared?: boolean;
+  image_path?: string | null;
 };
 
 type RecordUpdateRow = Partial<RecordInsertRow>;

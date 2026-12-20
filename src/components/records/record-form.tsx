@@ -40,6 +40,7 @@ import { RECORD_CATEGORIES, type RecordCategory } from "@/lib/types/record";
 import { getTodayDateString } from "@/lib/utils/date";
 import { PairFoodFields } from "./pair-food-fields";
 import { RecordCoreFields } from "./record-core-fields";
+import { RecordImageUpload } from "./record-image-upload";
 
 const initialState: RecordActionState | null = null;
 const MAX_PAIR_FOOD_COUNT = 20;
@@ -61,6 +62,7 @@ export function RecordForm() {
   const [appliedDraft, setAppliedDraft] = useState<RecordDraft | null>(null);
   const [formResetKey, setFormResetKey] = useState(0);
   const [isDirty, setIsDirty] = useState(false);
+  const [imageUploading, setImageUploading] = useState(false);
 
   const mainSuggestions = useMemo(
     () => buildHistorySuggestions(records, category),
@@ -325,6 +327,10 @@ export function RecordForm() {
           </div>
         </SectionCard>
 
+        <SectionCard title="写真">
+          <RecordImageUpload onUploadingChange={setImageUploading} />
+        </SectionCard>
+
         <SectionCard title="公開設定">
           <VisibilitySelector
             defaultValue={appliedDraft?.visibility ?? "private"}
@@ -336,8 +342,17 @@ export function RecordForm() {
           <FormMessage variant="error">{state.error}</FormMessage>
         ) : null}
 
-        <Button type="submit" fullWidth size="lg" disabled={pending}>
-          {pending ? "保存中..." : "記録を保存"}
+        <Button
+          type="submit"
+          fullWidth
+          size="lg"
+          disabled={pending || imageUploading}
+        >
+          {pending
+            ? "保存中..."
+            : imageUploading
+              ? "写真をアップロード中..."
+              : "記録を保存"}
         </Button>
       </form>
     </div>

@@ -13,6 +13,7 @@ type TimelineProps = {
   filtered?: boolean;
   shareUsername?: string | null;
   detailBasePath?: string | null;
+  imageUrls?: Record<string, string>;
   showActions?: boolean;
 };
 
@@ -28,6 +29,7 @@ export function Timeline({
   filtered = false,
   shareUsername = null,
   detailBasePath = null,
+  imageUrls,
   showActions = true,
 }: TimelineProps) {
   if (entries.length === 0) {
@@ -68,6 +70,11 @@ export function Timeline({
                     detailHref={
                       detailBasePath ? `${detailBasePath}/${entry.record.id}` : null
                     }
+                    imageUrl={
+                      entry.record.image_path
+                        ? imageUrls?.[entry.record.image_path]
+                        : null
+                    }
                     pairRecords={getPairRecordsForEntry(entry)}
                   />
                 ) : (
@@ -77,6 +84,7 @@ export function Timeline({
                     showActions={showActions}
                     shareUsername={shareUsername}
                     detailBasePath={detailBasePath}
+                    imageUrls={imageUrls}
                     pairRecords={getPairRecordsForEntry(entry)}
                   />
                 )}

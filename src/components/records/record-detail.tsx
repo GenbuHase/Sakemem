@@ -8,6 +8,7 @@ import {
 import type { RecordVisibility, SakememRecord } from "@/lib/types/record";
 import { cx } from "@/components/ui/styles";
 import { DeleteRecordButton } from "./delete-record-button";
+import { RecordImage } from "./record-image";
 import { RecordMetadata } from "./record-metadata";
 import { RatingDisplay } from "./rating-display";
 import { SpaEditLink } from "./spa-edit-link";
@@ -37,6 +38,7 @@ type RecordDetailProps = {
   nested?: boolean;
   shareUsername?: string | null;
   detailHref?: string | null;
+  imageUrl?: string | null;
   pairRecords?: SakememRecord[];
   className?: string;
 };
@@ -47,6 +49,7 @@ export function RecordDetail({
   nested = false,
   shareUsername = null,
   detailHref = null,
+  imageUrl = null,
   pairRecords = [],
   className,
 }: RecordDetailProps) {
@@ -109,6 +112,10 @@ export function RecordDetail({
         ) : null}
       </div>
       <RecordMetadata record={record} />
+
+      {imageUrl ? (
+        <RecordImage src={imageUrl} alt={`${record.name}の写真`} />
+      ) : null}
 
       {showActions && isShareable ? (
         <div className="mt-3 border-t border-zinc-100 pt-3">

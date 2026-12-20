@@ -29,7 +29,10 @@ export default async function SharedRecordPage({
   params,
 }: SharedRecordPageProps) {
   const { username, id } = await params;
-  const { record, pairRecords } = await getSharedRecordPageData(username, id);
+  const { record, pairRecords, imageUrls } = await getSharedRecordPageData(
+    username,
+    id,
+  );
 
   if (!record) {
     notFound();
@@ -48,6 +51,7 @@ export default async function SharedRecordPage({
       <SharedRecordContent
         mainRecord={mainRecord}
         pairRecords={pairRecords}
+        imageUrls={imageUrls}
         date={record.date}
       />
     </div>

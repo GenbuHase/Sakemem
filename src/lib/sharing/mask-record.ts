@@ -16,6 +16,7 @@ export type SharedRecord = {
   comment: string | null;
   visibility: RecordVisibility;
   hide_place_when_shared: boolean;
+  image_path?: string | null;
   profile_username: string;
   profile_display_name: string;
   profile_bio: string | null;
@@ -43,6 +44,7 @@ export function sharedRecordToSakememRecord(
     comment: record.comment,
     visibility: record.visibility,
     hide_place_when_shared: record.hide_place_when_shared,
+    image_path: record.image_path ?? null,
   };
 }
 

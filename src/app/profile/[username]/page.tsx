@@ -50,7 +50,7 @@ export default async function PublicProfilePage({
   const { username } = await params;
   const { page } = await searchParams;
   const currentPage = parsePage(page);
-  const { profile, records, totalRecords, hasMore } =
+  const { profile, records, imageUrls, totalRecords, hasMore } =
     await getPublicProfilePageData(username, currentPage);
 
   if (!profile) {
@@ -106,6 +106,7 @@ export default async function PublicProfilePage({
             entries={entries}
             showActions={false}
             detailBasePath={profileBasePath}
+            imageUrls={imageUrls}
           />
           <nav
             aria-label="ページ送り"

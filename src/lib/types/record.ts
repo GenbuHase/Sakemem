@@ -35,4 +35,5 @@ export type SakememRecord = {
   comment: string | null;
   visibility: RecordVisibility;
   hide_place_when_shared: boolean;
+  image_path?: string | null;
 };

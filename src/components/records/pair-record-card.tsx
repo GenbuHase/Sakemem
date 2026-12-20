@@ -7,6 +7,7 @@ type PairRecordCardProps = {
   showActions?: boolean;
   shareUsername?: string | null;
   detailBasePath?: string | null;
+  imageUrls?: Record<string, string>;
   pairRecords?: SakememRecord[];
   showCounts?: boolean;
   gridClassName?: string;
@@ -18,6 +19,7 @@ export function PairRecordCard({
   showActions = true,
   shareUsername = null,
   detailBasePath = null,
+  imageUrls,
   pairRecords = [],
   showCounts = true,
   gridClassName = "sm:grid-cols-2",
@@ -44,6 +46,7 @@ export function PairRecordCard({
             showActions={showActions}
             shareUsername={shareUsername}
             detailHref={detailBasePath ? `${detailBasePath}/${record.id}` : null}
+            imageUrl={record.image_path ? imageUrls?.[record.image_path] : null}
             pairRecords={pairRecords}
           />
         ))}
@@ -56,6 +59,7 @@ export function PairRecordCard({
             showActions={showActions}
             shareUsername={shareUsername}
             detailHref={detailBasePath ? `${detailBasePath}/${record.id}` : null}
+            imageUrl={record.image_path ? imageUrls?.[record.image_path] : null}
             pairRecords={pairRecords}
           />
         ))}

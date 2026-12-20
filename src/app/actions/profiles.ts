@@ -363,25 +363,25 @@ export async function deleteAccount(
   const { supabase, user } = await requireUser();
 
   try {
-    // 1. Storage 上のプロフィール画像をベストエフォートで削除（旧 userId フォルダ + 新ランダムフォルダ）
+    // 1. Storage 上のプロフィール画像・記録画像をベストエフォートで削除（旧 userId フォルダ + 新ランダムフォルダ）
     const existing = await fetchProfileByUserId(supabase, user.id);
     const ownedFolders = await getOwnedAvatarFolders(supabase, user.id);
-    const pathsToRemove = new Set<string>();
 
-    for (const folder of ownedFolders) {
-      const { data: listedFiles } = await supabase.storage
-        .from("profile-images")
-        .list(folder, { limit: 100 });
-      for (const item of listedFiles ?? []) {
-        if (item.name) {
-          pathsToRemove.add(`${folder}/${item.name}`);
+    for (const bucket of ["profile-images", "record-images"] as const) {
+      const pathsToRemove = new Set<string>();
+      for (const folder of ownedFolders) {
+        const { data: listedFiles } = await supabase.storage
+          .from(bucket)
+          .list(folder, { limit: 100 });
+        for (const item of listedFiles ?? []) {
+          if (item.name) {
+            pathsToRemove.add(`${folder}/${item.name}`);
+          }
         }
       }
-    }
-    if (pathsToRemove.size > 0) {
-      await supabase.storage
-        .from("profile-images")
-        .remove([...pathsToRemove]);
+      if (pathsToRemove.size > 0) {
+        await supabase.storage.from(bucket).remove([...pathsToRemove]);
+      }
     }
 
     // 2. DB 側で auth.users 本人行を削除（profiles / records は CASCADE 削除）

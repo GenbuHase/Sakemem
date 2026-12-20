@@ -3,6 +3,19 @@ import type { Announcement } from "./types";
 
 export const announcements: Announcement[] = [
   {
+    id: "alpha-0.6.3",
+    date: "2026-12-20",
+    title: "記録に写真を添付できるようになりました",
+    body: "お酒のラベルやおつまみの写真を記録と一緒に残せます。非公開記録の写真は本人以外から保護されます。",
+    items: [
+      "新規作成・編集画面から JPEG / PNG / WebP 写真（最大 2MB・1200px WebP に自動最適化）を添付可能",
+      "非公開バケット（record-images）と署名 URL により、非公開記録の写真への第三者アクセスを防止",
+      "公開・限定公開の記録ではタイムライン・公開プロフィール・共有ページに写真を表示",
+      "記録削除・写真差し替え・退会時の Storage 自動クリーンアップに対応",
+    ],
+    link: { href: "/records/new", label: "写真を付けて記録する" },
+  },
+  {
     id: "alpha-0.6.2",
     date: "2026-12-20",
     title: "ダークモード・全記録検索・下書き保存に対応しました",

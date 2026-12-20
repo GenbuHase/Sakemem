@@ -14,6 +14,7 @@ import {
 } from "@/lib/records/filter-records";
 import { groupRecordsForTimeline } from "@/lib/records/group-timeline";
 import { analyzeRecords, type RecordAnalysis } from "@/lib/records/analyze-records";
+import { signRecordImageUrls } from "@/lib/records/record-image";
 import {
   fetchOwnRecordStats,
   searchOwnRecords,
@@ -56,6 +57,8 @@ export function TimelineContainer({
   onLoadMore,
 }: TimelineContainerProps) {
   const [supabase] = useState(createClient);
+  const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
+  const imageUrlsRef = useRef<Record<string, string>>({});
   const [serverStats, setServerStats] = useState<RecordAnalysis | null>(null);
   const [serverSearch, setServerSearch] = useState<{
     key: string;
@@ -211,6 +214,35 @@ export function TimelineContainer({
     };
   }, [activeFilters, allRecords, matchedServerSearch]);
 
+  // 表示対象の記録画像パスをバッチで署名 URL 化（既に取得済みのパスは再利用）
+  useEffect(() => {
+    const missingPaths = filteredRecords
+      .map((record) => record.image_path)
+      .filter(
+        (path): path is string =>
+          typeof path === "string" &&
+          path.length > 0 &&
+          !(path in imageUrlsRef.current),
+      );
+    if (missingPaths.length === 0) {
+      return;
+    }
+
+    let active = true;
+    void signRecordImageUrls(supabase, missingPaths)
+      .then((signed) => {
+        if (!active || Object.keys(signed).length === 0) return;
+        const next = { ...imageUrlsRef.current, ...signed };
+        imageUrlsRef.current = next;
+        setImageUrls(next);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, [filteredRecords, supabase]);
+
   const displayAnalysis = !isFiltered && hasMore && serverStats ? serverStats : analysis;
   const isStatsPartial =
     hasMore && (isFiltered ? !matchedServerSearch : !serverStats);
@@ -277,6 +309,7 @@ export function TimelineContainer({
         entries={entries}
         filtered={isFiltered}
         shareUsername={shareUsername}
+        imageUrls={imageUrls}
       />
 
       {loadMoreError ? (

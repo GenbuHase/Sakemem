@@ -6,6 +6,13 @@ import { requireUser } from "@/lib/auth/require-user";
 import { isFoodCategory } from "@/lib/constants/categories";
 import { fetchProfileByUserId } from "@/lib/profiles/repository";
 import {
+  deleteStoredRecordImage,
+  isOwnedRecordImagePath,
+  RECORD_IMAGE_SIGN_EXPIRES_SEC,
+  RECORD_IMAGES_BUCKET,
+  validateRecordImageFile,
+} from "@/lib/records/record-image";
+import {
   isValidRecordDate,
   parsePlace,
   parseRecordCategory,
@@ -38,6 +45,68 @@ export type RecordActionState = {
   records?: SakememRecord[];
   removedIds?: string[];
 };
+
+export type RecordImageUploadResult = {
+  error?: string;
+  imagePath?: string;
+  previewUrl?: string;
+};
+
+async function getOwnedImageFolders(
+  supabase: AppSupabaseClient,
+  userId: string,
+): Promise<string[]> {
+  const folders = [userId];
+  const { data } = await supabase
+    .from("avatar_folders")
+    .select("folder_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (data?.folder_id && !folders.includes(data.folder_id)) {
+    folders.push(data.folder_id);
+  }
+  return folders;
+}
+
+async function resolveImageUploadFolder(
+  supabase: AppSupabaseClient,
+  userId: string,
+): Promise<string> {
+  const { data, error } = await supabase.rpc("get_or_create_avatar_folder");
+  if (!error && typeof data === "string" && data.length > 0) {
+    return data;
+  }
+  return userId;
+}
+
+function parseRecordImagePath(
+  formData: FormData,
+  allowedFolders: readonly string[],
+): string | null | undefined {
+  const entry = formData.get("image_path");
+  if (entry === null) return undefined;
+  const trimmed = String(entry).trim();
+  if (!trimmed) return null;
+  if (!isOwnedRecordImagePath(allowedFolders, trimmed)) {
+    throw new Error("記録画像のパスが不正です。");
+  }
+  return trimmed;
+}
+
+function getUploadedImageFile(formData: FormData): File | null {
+  const entry = formData.get("image");
+  if (typeof entry === "string" || !(entry instanceof Blob) || entry.size === 0) {
+    return null;
+  }
+  if (entry instanceof File) {
+    return entry;
+  }
+  const blob: Blob = entry;
+  return new File([blob], "record-image", {
+    type: blob.type || "application/octet-stream",
+  });
+}
 
 async function revalidateSharedRecords(
   supabase: AppSupabaseClient,
@@ -131,11 +200,22 @@ export async function createRecords(
     return { error: mainLengthError };
   }
 
+  let mainImagePath: string | null = null;
+  if (formData.has("image_path")) {
+    try {
+      const allowedFolders = await getOwnedImageFolders(supabase, user.id);
+      mainImagePath = parseRecordImagePath(formData, allowedFolders) ?? null;
+    } catch (error) {
+      return toErrorState(error, "記録画像のパスが不正です。");
+    }
+  }
+
   const inserts: RecordInsert[] = [
     {
       user_id: user.id,
       pair_id: pairId,
       ...mainPayload,
+      ...(mainImagePath ? { image_path: mainImagePath } : {}),
     },
   ];
 
@@ -237,7 +317,22 @@ export async function updateRecord(
       return { error: lengthError };
     }
 
-    const record = await updateRecordById(supabase, id, payload);
+    const allowedFolders = await getOwnedImageFolders(supabase, user.id);
+    const parsedImagePath = parseRecordImagePath(formData, allowedFolders);
+    const updatePatch =
+      parsedImagePath !== undefined
+        ? { ...payload, image_path: parsedImagePath }
+        : payload;
+
+    const record = await updateRecordById(supabase, id, updatePatch);
+    if (
+      parsedImagePath !== undefined &&
+      existing.image_path &&
+      existing.image_path !== parsedImagePath
+    ) {
+      await deleteStoredRecordImage(supabase, allowedFolders, existing.image_path);
+    }
+
     const pairMemberIds = record.pair_id
       ? await fetchRecordsByPairId(supabase, record.pair_id)
           .then((members) => members.map((member) => member.id))
@@ -319,10 +414,15 @@ export async function deleteRecord(id: string): Promise<RecordActionState> {
   const { supabase, user } = await requireUser();
 
   try {
+    const existing = await fetchRecordById(supabase, id).catch(() => null);
     const remainingPairRecords = await deleteRecordWithPairCleanupRpc(
       supabase,
       id,
     );
+    if (existing?.image_path) {
+      const allowedFolders = await getOwnedImageFolders(supabase, user.id);
+      await deleteStoredRecordImage(supabase, allowedFolders, existing.image_path);
+    }
     const affectedIds = [
       id,
       ...remainingPairRecords.map((candidate) => candidate.id),
@@ -332,4 +432,70 @@ export async function deleteRecord(id: string): Promise<RecordActionState> {
   } catch (error) {
     return toErrorState(error, "記録の削除に失敗しました。");
   }
+}
+
+export async function uploadRecordImage(
+  formData: FormData,
+): Promise<RecordImageUploadResult> {
+  const { supabase, user } = await requireUser();
+  const file = getUploadedImageFile(formData);
+
+  if (!file) {
+    return { error: "画像ファイルを選択してください。" };
+  }
+
+  const validation = validateRecordImageFile(file);
+  if (!validation.ok) {
+    return { error: validation.error };
+  }
+
+  const uploadFolder = await resolveImageUploadFolder(supabase, user.id);
+  const objectPath = `${uploadFolder}/${randomUUID()}.webp`;
+  let uploaded = false;
+
+  try {
+    const sharp = (await import("sharp")).default;
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const processed = await sharp(buffer)
+      .rotate()
+      .resize(1200, 1200, { fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 82 })
+      .toBuffer();
+
+    const { error: uploadError } = await supabase.storage
+      .from(RECORD_IMAGES_BUCKET)
+      .upload(objectPath, processed, {
+        contentType: "image/webp",
+        upsert: false,
+      });
+
+    if (uploadError) {
+      console.error("uploadRecordImage storage error:", uploadError);
+      return { error: "画像のアップロードに失敗しました。" };
+    }
+    uploaded = true;
+
+    const { data: signedData } = await supabase.storage
+      .from(RECORD_IMAGES_BUCKET)
+      .createSignedUrl(objectPath, RECORD_IMAGE_SIGN_EXPIRES_SEC);
+
+    return {
+      imagePath: objectPath,
+      previewUrl: signedData?.signedUrl,
+    };
+  } catch (error) {
+    if (uploaded) {
+      await supabase.storage.from(RECORD_IMAGES_BUCKET).remove([objectPath]);
+    }
+    console.error("uploadRecordImage error:", error);
+    return { error: "画像の処理に失敗しました。" };
+  }
+}
+
+export async function discardUploadedRecordImage(
+  imagePath: string,
+): Promise<void> {
+  const { supabase, user } = await requireUser();
+  const allowedFolders = await getOwnedImageFolders(supabase, user.id);
+  await deleteStoredRecordImage(supabase, allowedFolders, imagePath);
 }

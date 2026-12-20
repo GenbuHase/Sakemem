@@ -7,12 +7,14 @@ import { formatRecordDate } from "@/lib/utils/date";
 type SharedRecordContentProps = {
   mainRecord: SakememRecord;
   pairRecords?: SakememRecord[];
+  imageUrls?: Record<string, string>;
   date: string;
 };
 
 export function SharedRecordContent({
   mainRecord,
   pairRecords = [],
+  imageUrls,
   date,
 }: SharedRecordContentProps) {
   const allRecords = [mainRecord, ...pairRecords];
@@ -34,10 +36,17 @@ export function SharedRecordContent({
           showActions={false}
           showCounts={false}
           gridClassName="md:grid-cols-2"
+          imageUrls={imageUrls}
           pairRecords={allRecords}
         />
       ) : (
-        <RecordDetail record={mainRecord} showActions={false} />
+        <RecordDetail
+          record={mainRecord}
+          showActions={false}
+          imageUrl={
+            mainRecord.image_path ? imageUrls?.[mainRecord.image_path] : null
+          }
+        />
       )}
     </>
   );
