@@ -29,6 +29,7 @@ export function RecordsPageContent() {
     status,
     records,
     error,
+    loadMoreError,
     hasMore,
     loadingMore,
     loadMoreRecords,
@@ -81,7 +82,7 @@ export function RecordsPageContent() {
           <button
             type="button"
             className="text-sm font-medium text-zinc-700 underline"
-            onClick={() => void loadRecords({ force: true })}
+            onClick={() => void loadRecords({ force: true }).catch(() => undefined)}
           >
             再試行する
           </button>
@@ -93,6 +94,7 @@ export function RecordsPageContent() {
           shareUsername={profile?.username ?? null}
           hasMore={hasMore}
           loadingMore={loadingMore}
+          loadMoreError={loadMoreError}
           onLoadMore={() => void loadMoreRecords().catch(() => undefined)}
         />
       )}

@@ -1,12 +1,7 @@
 import type { SharedRecord } from "@/lib/sharing/mask-record";
 import { getPairFoodNames } from "@/lib/sharing/build-share-text";
 import type { SakememRecord } from "@/lib/types/record";
-import { siteName } from "./site";
-
-function truncate(text: string, max: number): string {
-  if (text.length <= max) return text;
-  return `${text.slice(0, max - 1)}…`;
-}
+import { siteName, truncateMetaText } from "./site";
 
 export function buildRecordShareTitle(record: Pick<SakememRecord, "name" | "rating">): string {
   const rating =
@@ -33,7 +28,7 @@ export function buildRecordShareDescription(
     parts.push(record.comment);
   }
 
-  return truncate(parts.join(" · ") || "晩酌の記録", 120);
+  return truncateMetaText(parts.join(" · ") || "晩酌の記録", 120);
 }
 
 export function buildRecordShareMetadataInput(

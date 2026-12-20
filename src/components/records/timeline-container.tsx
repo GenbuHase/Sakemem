@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { RecordFiltersForm } from "@/components/records/record-filters";
 import { RecordStats } from "@/components/records/record-stats";
 import { Timeline } from "@/components/records/timeline";
 import { Button } from "@/components/ui/button";
+import { FormMessage } from "@/components/ui/form-message";
 import {
   filterRecords,
   hasActiveFilters,
@@ -21,8 +22,23 @@ type TimelineContainerProps = {
   shareUsername?: string | null;
   hasMore?: boolean;
   loadingMore?: boolean;
+  loadMoreError?: string | null;
   onLoadMore?: () => void;
 };
+
+function buildRecordsFilterUrl(filters: {
+  query: string;
+  kind: RecordKindFilter;
+  category: RecordCategory | "";
+}): string {
+  const params = new URLSearchParams();
+  if (filters.query) params.set("q", filters.query);
+  if (filters.kind && filters.kind !== "all") params.set("kind", filters.kind);
+  if (filters.category) params.set("category", filters.category);
+
+  const queryString = params.toString();
+  return queryString ? `/records?${queryString}` : "/records";
+}
 
 export function TimelineContainer({
   allRecords,
@@ -30,9 +46,9 @@ export function TimelineContainer({
   shareUsername = null,
   hasMore = false,
   loadingMore = false,
+  loadMoreError = null,
   onLoadMore,
 }: TimelineContainerProps) {
-  // 状態管理
   const [query, setQuery] = useState(initialFilters.query ?? "");
   const [kind, setKind] = useState<RecordKindFilter>(
     initialFilters.kind ?? "all",
@@ -40,9 +56,20 @@ export function TimelineContainer({
   const [category, setCategory] = useState<RecordCategory | "">(
     initialFilters.category ?? "",
   );
-
-  // デバウンスされた検索キーワード
   const [debouncedQuery, setDebouncedQuery] = useState(query);
+  const lastSyncedUrlRef = useRef(
+    buildRecordsFilterUrl({
+      query: initialFilters.query ?? "",
+      kind: initialFilters.kind ?? "all",
+      category: initialFilters.category ?? "",
+    }),
+  );
+
+  const incomingUrl = buildRecordsFilterUrl({
+    query: initialFilters.query ?? "",
+    kind: initialFilters.kind ?? "all",
+    category: initialFilters.category ?? "",
+  });
 
   // 検索キーワードのデバウンス処理（300ms）
   useEffect(() => {
@@ -55,20 +82,44 @@ export function TimelineContainer({
     };
   }, [query]);
 
-  // フィルタ状態が変化した際に URL クエリパラメータを同期（Next.js の再描画を伴わない）
+  // 外部ナビゲーション（ヘッダーの「タイムライン」クリック等）で URL が変化した場合のみ state を同期
   useEffect(() => {
-    const params = new URLSearchParams();
-    if (query) params.set("q", query);
-    if (kind && kind !== "all") params.set("kind", kind);
-    if (category) params.set("category", category);
+    if (incomingUrl === lastSyncedUrlRef.current) {
+      return;
+    }
 
-    const queryString = params.toString();
-    const newUrl = queryString ? `/records?${queryString}` : "/records";
+    lastSyncedUrlRef.current = incomingUrl;
+    const nextQuery = initialFilters.query ?? "";
+    const nextKind = initialFilters.kind ?? "all";
+    const nextCategory = initialFilters.category ?? "";
+    const timer = window.setTimeout(() => {
+      setQuery(nextQuery);
+      setDebouncedQuery(nextQuery);
+      setKind(nextKind);
+      setCategory(nextCategory);
+    }, 0);
 
+    return () => window.clearTimeout(timer);
+  }, [incomingUrl, initialFilters.category, initialFilters.kind, initialFilters.query]);
+
+  // デバウンス後のフィルタ状態を URL クエリパラメータへ同期（同一 URL なら呼ばない）
+  useEffect(() => {
+    const newUrl = buildRecordsFilterUrl({
+      query: debouncedQuery,
+      kind,
+      category,
+    });
+
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (currentUrl === newUrl) {
+      lastSyncedUrlRef.current = newUrl;
+      return;
+    }
+
+    lastSyncedUrlRef.current = newUrl;
     window.history.replaceState(null, "", newUrl);
-  }, [query, kind, category]);
+  }, [debouncedQuery, kind, category]);
 
-  // クライアントサイドでのリアルタイム・フィルタリングと統計の計算
   const activeFilters = useMemo<RecordFilters>(
     () => ({
       query: debouncedQuery,
@@ -88,9 +139,9 @@ export function TimelineContainer({
     };
   }, [activeFilters, allRecords]);
 
-  // フィルタクリア処理
   const handleClear = () => {
     setQuery("");
+    setDebouncedQuery("");
     setKind("all");
     setCategory("");
   };
@@ -127,6 +178,10 @@ export function TimelineContainer({
         shareUsername={shareUsername}
       />
 
+      {loadMoreError ? (
+        <FormMessage variant="error">{loadMoreError}</FormMessage>
+      ) : null}
+
       {hasMore && onLoadMore ? (
         <div className="flex justify-center pt-2">
           <Button
@@ -135,7 +190,7 @@ export function TimelineContainer({
             onClick={onLoadMore}
             disabled={loadingMore}
           >
-            {loadingMore ? "読み込み中..." : "さらに読み込む"}
+            {loadingMore ? "読み込み中..." : loadMoreError ? "もう一度読み込む" : "さらに読み込む"}
           </Button>
         </div>
       ) : allRecords.length > 0 ? (

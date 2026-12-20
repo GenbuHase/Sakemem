@@ -1,6 +1,10 @@
-import type { ImageResponseOptions } from "@vercel/og";
+import type { ImageResponse } from "next/og";
 import { readFile } from "fs/promises";
 import path from "path";
+
+type ImageResponseOptions = NonNullable<
+  ConstructorParameters<typeof ImageResponse>[1]
+>;
 
 export const OG_FONT_FAMILY = "NotoSansJP, NotoSansSymbols2, NotoSansMono";
 
@@ -75,7 +79,9 @@ async function loadFontFile(
     }
   }
 
-  const response = await fetch(cdnUrl);
+  const response = await fetch(cdnUrl, {
+    signal: AbortSignal.timeout(10_000),
+  });
   if (!response.ok) {
     throw new Error(`Failed to load OG font: ${cdnUrl}`);
   }

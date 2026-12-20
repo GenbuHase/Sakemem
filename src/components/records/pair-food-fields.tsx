@@ -17,9 +17,9 @@ export function PairFoodFields({
   return (
     <div className="space-y-4 rounded-lg border border-zinc-200 bg-white p-4">
       <div className="flex items-center justify-between gap-3">
-        <h4 className="text-sm font-semibold text-zinc-900">
+        <h3 className="text-sm font-semibold text-zinc-900">
           おつまみ {index + 1}
-        </h4>
+        </h3>
         {onRemove ? (
           <Button type="button" variant="ghost" size="sm" onClick={onRemove}>
             削除

@@ -1,25 +1,24 @@
 import { isFoodCategory } from "@/lib/constants/categories";
 import type { SakememRecord } from "@/lib/types/record";
+import { compareRecordsDesc } from "./client-cache";
 
 export type TimelineEntry =
   | {
       kind: "single";
+      id: string;
       date: string;
       createdAt: string;
       record: SakememRecord;
     }
   | {
       kind: "paired";
+      id: string;
       pairId: string;
       date: string;
       createdAt: string;
       drinks: SakememRecord[];
       foods: SakememRecord[];
     };
-
-function getSortKey(date: string, createdAt: string): string {
-  return `${date}T${createdAt}`;
-}
 
 export function groupRecordsForTimeline(
   records: SakememRecord[],
@@ -43,14 +42,12 @@ export function groupRecordsForTimeline(
     const drinks = group.filter((record) => !isFoodCategory(record.category));
     const foods = group.filter((record) => isFoodCategory(record.category));
     const latest = group.reduce((current, record) =>
-      getSortKey(record.date, record.created_at) >
-      getSortKey(current.date, current.created_at)
-        ? record
-        : current,
+      compareRecordsDesc(record, current) < 0 ? record : current,
     );
 
     entries.push({
       kind: "paired",
+      id: pairId,
       pairId,
       date: latest.date,
       createdAt: latest.created_at,
@@ -62,17 +59,18 @@ export function groupRecordsForTimeline(
   for (const record of singles) {
     entries.push({
       kind: "single",
+      id: record.id,
       date: record.date,
       createdAt: record.created_at,
       record,
     });
   }
 
-  return entries.sort(
-    (a, b) =>
-      getSortKey(b.date, b.createdAt).localeCompare(
-        getSortKey(a.date, a.createdAt),
-      ),
+  return entries.sort((a, b) =>
+    compareRecordsDesc(
+      { date: a.date, created_at: a.createdAt, id: a.id },
+      { date: b.date, created_at: b.createdAt, id: b.id },
+    ),
   );
 }
 
@@ -87,25 +85,16 @@ export function groupTimelineEntriesByDate(
   const byDate = new Map<string, TimelineEntry[]>();
 
   for (const entry of entries) {
-    const group = byDate.get(entry.date) ?? [];
-    group.push(entry);
-    byDate.set(entry.date, group);
-  }
-
-  const groups: TimelineDateGroup[] = [];
-  const seenDates = new Set<string>();
-
-  for (const entry of entries) {
-    if (seenDates.has(entry.date)) {
-      continue;
+    const group = byDate.get(entry.date);
+    if (group) {
+      group.push(entry);
+    } else {
+      byDate.set(entry.date, [entry]);
     }
-
-    seenDates.add(entry.date);
-    groups.push({
-      date: entry.date,
-      entries: byDate.get(entry.date) ?? [],
-    });
   }
 
-  return groups;
+  return Array.from(byDate, ([date, dateEntries]) => ({
+    date,
+    entries: dateEntries,
+  }));
 }

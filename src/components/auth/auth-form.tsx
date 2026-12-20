@@ -8,16 +8,20 @@ import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 import { TextInput } from "@/components/ui/inputs";
 import { SectionCard } from "@/components/ui/section-card";
+import { sanitizeNextPath } from "@/lib/auth/safe-redirect";
 import { createClient } from "@/lib/supabase/client";
 
 type AuthFormProps = {
   mode: "login" | "signup";
-  nextPath?: string;
 };
 
 type AuthFormState = {
   error?: string;
   success?: string;
+};
+
+const AUTH_ERROR_MESSAGES: Record<string, string> = {
+  auth_failed: "認証に失敗しました。もう一度お試しください。",
 };
 
 const MODE_CONFIG = {
@@ -37,7 +41,7 @@ const MODE_CONFIG = {
   },
 };
 
-export function AuthForm({ mode, nextPath }: AuthFormProps) {
+export function AuthForm({ mode }: AuthFormProps) {
   const [supabase] = useState(createClient);
   const [state, setState] = useState<AuthFormState | null>(null);
   const [pending, setPending] = useState(false);
@@ -45,12 +49,12 @@ export function AuthForm({ mode, nextPath }: AuthFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const config = MODE_CONFIG[mode];
-  const requestedNext = nextPath ?? searchParams.get("next") ?? "";
-  const queryError = mode === "login" ? searchParams.get("error") : null;
-  const safeNext =
-    requestedNext.startsWith("/") && !requestedNext.startsWith("//")
-      ? requestedNext
-      : "/records";
+  const safeNext = sanitizeNextPath(searchParams.get("next"), "/records");
+  const queryErrorCode = mode === "login" ? searchParams.get("error") : null;
+  const queryError =
+    queryErrorCode && queryErrorCode in AUTH_ERROR_MESSAGES
+      ? AUTH_ERROR_MESSAGES[queryErrorCode]
+      : null;
 
   useEffect(() => {
     if (status === "authenticated") {
@@ -118,6 +122,16 @@ export function AuthForm({ mode, nextPath }: AuthFormProps) {
     } finally {
       setPending(false);
     }
+  }
+
+  if (status !== "anonymous") {
+    return (
+      <div
+        className="h-80 w-full max-w-sm animate-pulse rounded-xl bg-zinc-100"
+        aria-busy="true"
+        aria-label="認証状態を確認しています"
+      />
+    );
   }
 
   return (

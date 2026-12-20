@@ -1,16 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import {
-  useEffect,
-  useId,
-  useState,
-  type Dispatch,
-  type SetStateAction,
-} from "react";
 import { ProfileAvatar } from "@/components/profiles/profile-avatar";
 import { cx } from "@/components/ui/styles";
+import { useDisclosureMenu } from "@/lib/hooks/use-disclosure-menu";
 
 type HeaderUserMenuProps = {
   displayName: string;
@@ -18,11 +11,6 @@ type HeaderUserMenuProps = {
   avatarUrl: string | null;
   onSignOut: () => Promise<void>;
   signOutPending?: boolean;
-};
-
-type MenuState = {
-  open: boolean;
-  pathname: string;
 };
 
 const MENU_ITEM_CLASS =
@@ -35,47 +23,24 @@ export function HeaderUserMenu({
   onSignOut,
   signOutPending = false,
 }: HeaderUserMenuProps) {
-  const pathname = usePathname();
-  const menuId = useId();
-  const [menuState, setMenuState] = useState<MenuState>({
-    open: false,
-    pathname,
-  });
-  const menuOpen = menuState.open && menuState.pathname === pathname;
-  const setMenuOpen: Dispatch<SetStateAction<boolean>> = (value) => {
-    setMenuState((current) => {
-      const nextOpen =
-        typeof value === "function" ? value(current.open) : value;
-
-      return { open: nextOpen, pathname };
-    });
-  };
-
-  useEffect(() => {
-    if (!menuOpen) {
-      return;
-    }
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMenuState({ open: false, pathname });
-      }
-    };
-
-    document.addEventListener("keydown", handleEscape);
-    return () => document.removeEventListener("keydown", handleEscape);
-  }, [menuOpen, pathname]);
+  const {
+    menuId,
+    triggerRef,
+    isOpen: menuOpen,
+    close: closeMenu,
+    toggle: toggleMenu,
+  } = useDisclosureMenu<HTMLButtonElement>();
 
   return (
     <div className="relative">
       <button
+        ref={triggerRef}
         type="button"
         className="inline-flex rounded-full ring-offset-2 transition hover:ring-2 hover:ring-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300"
         aria-expanded={menuOpen}
         aria-controls={menuId}
-        aria-haspopup="menu"
         aria-label={`${displayName} のアカウントメニュー`}
-        onClick={() => setMenuOpen((current) => !current)}
+        onClick={toggleMenu}
       >
         <ProfileAvatar
           displayName={displayName}
@@ -86,15 +51,13 @@ export function HeaderUserMenu({
 
       {menuOpen ? (
         <>
-          <button
-            type="button"
+          <div
+            aria-hidden="true"
             className="fixed inset-0 top-14 z-40"
-            aria-label="メニューを閉じる"
-            onClick={() => setMenuOpen(false)}
+            onClick={closeMenu}
           />
           <div
             id={menuId}
-            role="menu"
             aria-label="アカウントメニュー"
             className="absolute right-0 z-50 mt-2 w-56 rounded-xl border border-zinc-200 bg-white p-2 shadow-lg"
           >
@@ -105,27 +68,24 @@ export function HeaderUserMenu({
               <p className="truncate text-xs text-zinc-500">@{username}</p>
             </div>
             <div className="py-1">
-              <a
-                href={`/@${username}`}
-                role="menuitem"
+              <Link
+                href={`/@${encodeURIComponent(username)}`}
                 className={MENU_ITEM_CLASS}
-                onClick={() => setMenuOpen(false)}
+                onClick={closeMenu}
               >
                 公開プロフィールを見る
-              </a>
+              </Link>
               <Link
                 href="/settings/profile"
-                role="menuitem"
                 className={MENU_ITEM_CLASS}
-                onClick={() => setMenuOpen(false)}
+                onClick={closeMenu}
               >
                 プロフィール設定
               </Link>
               <Link
                 href="/changelog"
-                role="menuitem"
                 className={MENU_ITEM_CLASS}
-                onClick={() => setMenuOpen(false)}
+                onClick={closeMenu}
               >
                 更新情報
               </Link>
@@ -133,11 +93,10 @@ export function HeaderUserMenu({
             <div className="border-t border-zinc-100 pt-1">
               <button
                 type="button"
-                role="menuitem"
                 className={cx(MENU_ITEM_CLASS, "text-zinc-600")}
                 disabled={signOutPending}
                 onClick={() => {
-                  setMenuOpen(false);
+                  closeMenu();
                   void onSignOut();
                 }}
               >

@@ -12,12 +12,22 @@ import {
   fetchSharedRecord,
 } from "./fetch-shared";
 
+export const getPublicProfileSummary = cache(async (username: string) => {
+  const supabase = getPublicClient();
+  const [profile, totalRecords] = await Promise.all([
+    fetchPublicProfile(supabase, username),
+    fetchPublicProfileRecordCount(supabase, username),
+  ]);
+
+  return { profile, totalRecords };
+});
+
 export const getPublicProfilePageData = cache(async (
   username: string,
   page = 1,
 ) => {
   const supabase = getPublicClient();
-  const safePage = Math.max(1, page);
+  const safePage = Number.isInteger(page) && page > 0 ? page : 1;
   const [profile, records, totalRecords] = await Promise.all([
     fetchPublicProfile(supabase, username),
     fetchPublicProfileRecords(supabase, username, {

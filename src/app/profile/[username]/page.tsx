@@ -6,7 +6,10 @@ import { Timeline } from "@/components/records/timeline";
 import { EmptyState } from "@/components/ui/empty-state";
 import { buildPageMetadata } from "@/lib/metadata/build-metadata";
 import { buildPublicProfileMetadataInput } from "@/lib/metadata/public-profile";
-import { getPublicProfilePageData } from "@/lib/sharing/public-data";
+import {
+  getPublicProfilePageData,
+} from "@/lib/sharing/public-data";
+import { PUBLIC_PROFILE_RECORDS_PAGE_SIZE } from "@/lib/sharing/fetch-shared";
 import { groupRecordsForTimeline } from "@/lib/records/group-timeline";
 
 type PublicProfilePageProps = {
@@ -55,6 +58,10 @@ export default async function PublicProfilePage({
   }
 
   const entries = groupRecordsForTimeline(records);
+  const startIndex = (currentPage - 1) * PUBLIC_PROFILE_RECORDS_PAGE_SIZE + 1;
+  const endIndex = Math.min(startIndex + records.length - 1, totalRecords);
+  const profileBasePath = `/@${encodeURIComponent(profile.username)}`;
+  const isOutOfRange = currentPage > 1 && records.length === 0 && totalRecords > 0;
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
@@ -77,25 +84,53 @@ export default async function PublicProfilePage({
         </div>
       </div>
 
-      {entries.length === 0 ? (
+      {isOutOfRange ? (
+        <div className="rounded-xl border border-zinc-200 bg-white p-8 text-center">
+          <p className="text-sm text-zinc-600">
+            このページには記録がありません。
+          </p>
+          <div className="mt-4">
+            <Link
+              href={profileBasePath}
+              className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50"
+            >
+              1ページ目に戻る
+            </Link>
+          </div>
+        </div>
+      ) : entries.length === 0 ? (
         <EmptyState variant="public-profile-empty" />
       ) : (
         <>
           <Timeline entries={entries} showActions={false} />
-          {hasMore ? (
-            <div className="mt-8 flex justify-center">
+          <nav
+            aria-label="ページ送り"
+            className="mt-8 flex flex-wrap items-center justify-center gap-3"
+          >
+            {currentPage > 1 ? (
               <Link
-                href={`/@${encodeURIComponent(profile.username)}?page=${currentPage + 1}`}
+                href={
+                  currentPage === 2
+                    ? profileBasePath
+                    : `${profileBasePath}?page=${currentPage - 1}`
+                }
                 className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50"
               >
-                さらに読み込む（{records.length} / {totalRecords}件）
+                前のページ
               </Link>
-            </div>
-          ) : (
-            <p className="mt-8 text-center text-sm text-zinc-500">
-              全{totalRecords}件を表示しました
+            ) : null}
+            <p className="text-sm text-zinc-500">
+              {startIndex}〜{endIndex}件 / 全{totalRecords}件
             </p>
-          )}
+            {hasMore ? (
+              <Link
+                href={`${profileBasePath}?page=${currentPage + 1}`}
+                className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50"
+              >
+                次のページ
+              </Link>
+            ) : null}
+          </nav>
         </>
       )}
 

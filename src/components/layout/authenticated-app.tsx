@@ -23,7 +23,9 @@ export function AuthenticatedApp({ children }: { children: React.ReactNode }) {
     <>
       <Header />
       {status === "authenticated" ? (
-        <RecordsProvider key={user?.id}>{children}</RecordsProvider>
+        <RecordsProvider key={user?.id}>
+          <main className="flex-1">{children}</main>
+        </RecordsProvider>
       ) : (
         <main
           className="flex flex-1 items-center justify-center px-4 py-16"

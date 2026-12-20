@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   getDrinkStyleLabel,
-  getFlavorMetricsForStyle,
   parseDrinkStyle,
 } from "@/lib/constants/drink-styles";
+import { getFlavorMetricsForStyle } from "@/lib/constants/flavor-metrics";
 
 describe("parseDrinkStyle", () => {
   it("accepts valid whiskey style", () => {

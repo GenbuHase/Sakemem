@@ -1,5 +1,5 @@
 /** 認証ユーザー本人のプロフィール CRUD（RLS 経由）。公開閲覧は lib/sharing/fetch-shared.ts を使う。 */
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { AppSupabaseClient } from "@/lib/supabase/database.types";
 import type {
   CreateProfileInput,
   Profile,
@@ -9,7 +9,7 @@ import type {
 const PROFILES_TABLE = "profiles";
 
 export async function fetchProfileByUserId(
-  supabase: SupabaseClient,
+  supabase: AppSupabaseClient,
   userId: string,
 ): Promise<Profile | null> {
   const { data, error } = await supabase
@@ -22,11 +22,11 @@ export async function fetchProfileByUserId(
     throw new Error("プロフィールの取得に失敗しました。");
   }
 
-  return (data as Profile | null) ?? null;
+  return data ?? null;
 }
 
 export async function insertProfile(
-  supabase: SupabaseClient,
+  supabase: AppSupabaseClient,
   userId: string,
   input: CreateProfileInput,
 ): Promise<Profile> {
@@ -49,11 +49,11 @@ export async function insertProfile(
     throw new Error("プロフィールの作成に失敗しました。");
   }
 
-  return data as Profile;
+  return data;
 }
 
 export async function updateProfileByUserId(
-  supabase: SupabaseClient,
+  supabase: AppSupabaseClient,
   userId: string,
   patch: UpdateProfileInput,
 ): Promise<Profile> {
@@ -74,17 +74,15 @@ export async function updateProfileByUserId(
     throw new Error("プロフィールの更新に失敗しました。");
   }
 
-  return data as Profile;
+  return data;
 }
 
 export async function isUsernameAvailable(
-  supabase: SupabaseClient,
+  supabase: AppSupabaseClient,
   username: string,
-  excludeUserId?: string,
 ): Promise<boolean> {
   const { data, error } = await supabase.rpc("check_username_available", {
     p_username: username,
-    p_exclude_user_id: excludeUserId ?? null,
   });
 
   if (error) {

@@ -12,6 +12,12 @@ const sizeClass = {
   lg: "h-20 w-20 text-xl",
 } as const;
 
+const sizePx = {
+  sm: 32,
+  md: 48,
+  lg: 80,
+} as const;
+
 export function ProfileAvatar({
   displayName,
   avatarUrl,
@@ -25,6 +31,9 @@ export function ProfileAvatar({
       <img
         src={avatarUrl}
         alt=""
+        width={sizePx[size]}
+        height={sizePx[size]}
+        decoding="async"
         className={cx(
           "shrink-0 rounded-full object-cover",
           sizeClass[size],

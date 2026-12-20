@@ -20,8 +20,15 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: getMetadataBase(),
   applicationName: siteName,
-  title: { default: siteName, template: "%s" },
+  title: { default: siteName, template: `%s | ${siteName}` },
   description: defaultDescription,
+  openGraph: {
+    title: siteName,
+    description: defaultDescription,
+    siteName,
+    locale: "ja_JP",
+    type: "website",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",

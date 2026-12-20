@@ -3,7 +3,10 @@
 import { randomUUID } from "crypto";
 import { after } from "next/server";
 import { requireUser } from "@/lib/auth/require-user";
-import { revalidatePublicProfile } from "@/lib/routing/revalidate-public";
+import {
+  deleteStoredAvatar,
+  isOwnedProfileAvatarUrl,
+} from "@/lib/profiles/delete-avatar-storage";
 import {
   fetchProfileByUserId,
   insertProfile,
@@ -15,12 +18,12 @@ import type {
   Profile,
   UpdateProfileInput,
 } from "@/lib/profiles/types";
+import { validateAvatarFile } from "@/lib/profiles/upload-avatar";
 import {
   normalizeUsername,
   validateUsernameFormat,
 } from "@/lib/profiles/validate-username";
-import { validateAvatarFile } from "@/lib/profiles/upload-avatar";
-import { deleteStoredAvatar } from "@/lib/profiles/delete-avatar-storage";
+import { revalidatePublicProfile } from "@/lib/routing/revalidate-public";
 import { buildProfileUrl } from "@/lib/sharing/build-share-url";
 
 export type ProfileActionState = {
@@ -30,6 +33,21 @@ export type ProfileActionState = {
   username?: string;
   profile?: Profile;
 };
+
+import type { AppSupabaseClient } from "@/lib/supabase/database.types";
+
+function schedulePublicProfileRevalidation(
+  username: string,
+  oldUsername?: string,
+): void {
+  after(() => {
+    try {
+      revalidatePublicProfile(username, oldUsername);
+    } catch (error) {
+      console.error("revalidatePublicProfile error:", error);
+    }
+  });
+}
 
 function parseDisplayName(value: FormDataEntryValue | null): string {
   const trimmed = String(value ?? "").trim();
@@ -48,10 +66,23 @@ function parseBio(value: FormDataEntryValue | null): string | null {
   return trimmed;
 }
 
+function parseAvatarUrl(
+  value: FormDataEntryValue | null,
+  userId: string,
+): string | null | undefined {
+  if (value === null) return undefined;
+  const trimmed = String(value).trim();
+  if (!trimmed) return null;
+  if (!isOwnedProfileAvatarUrl(userId, trimmed)) {
+    throw new Error("プロフィール画像URLが不正です。");
+  }
+  return trimmed;
+}
+
 async function validateUsernameForSave(
-  supabase: Awaited<ReturnType<typeof import("@/lib/supabase/server").createClient>>,
+  supabase: AppSupabaseClient,
   username: string,
-  excludeUserId?: string,
+  currentUsername?: string,
 ): Promise<string> {
   const normalized = normalizeUsername(username);
   const formatError = validateUsernameFormat(normalized);
@@ -59,7 +90,11 @@ async function validateUsernameForSave(
     throw new Error(formatError);
   }
 
-  const available = await isUsernameAvailable(supabase, normalized, excludeUserId);
+  if (currentUsername && normalized === currentUsername) {
+    return normalized;
+  }
+
+  const available = await isUsernameAvailable(supabase, normalized);
   if (!available) {
     throw new Error("このユーザー名は使用されています。");
   }
@@ -73,27 +108,24 @@ export async function createProfile(
 ): Promise<ProfileActionState> {
   const { supabase, user } = await requireUser();
 
-  const existing = await fetchProfileByUserId(supabase, user.id);
-  if (existing) {
-    return { error: "プロフィールはすでに作成されています。" };
-  }
-
   try {
+    const existing = await fetchProfileByUserId(supabase, user.id);
+    if (existing) {
+      return { error: "プロフィールはすでに作成されています。" };
+    }
+
     const username = await validateUsernameForSave(
       supabase,
       String(formData.get("username") ?? ""),
     );
     const display_name = parseDisplayName(formData.get("display_name"));
     const bio = parseBio(formData.get("bio"));
-
-    const avatarUrlRaw = formData.get("avatar_url");
-    const avatar_url =
-      avatarUrlRaw !== null ? String(avatarUrlRaw).trim() || null : null;
+    const avatar_url = parseAvatarUrl(formData.get("avatar_url"), user.id) ?? null;
 
     const input: CreateProfileInput = { username, display_name, bio, avatar_url };
     const profile = await insertProfile(supabase, user.id, input);
 
-    after(() => revalidatePublicProfile(username));
+    schedulePublicProfileRevalidation(username);
     return {
       success: "プロフィールを作成しました。",
       profile,
@@ -102,7 +134,10 @@ export async function createProfile(
     };
   } catch (error) {
     return {
-      error: error instanceof Error ? error.message : "プロフィールの作成に失敗しました。",
+      error:
+        error instanceof Error
+          ? error.message
+          : "プロフィールの作成に失敗しました。",
     };
   }
 }
@@ -113,38 +148,32 @@ export async function updateProfile(
 ): Promise<ProfileActionState> {
   const { supabase, user } = await requireUser();
 
-  const existing = await fetchProfileByUserId(supabase, user.id);
-  if (!existing) {
-    return { error: "プロフィールが見つかりません。" };
-  }
-
   try {
-    const patch: UpdateProfileInput = {};
-    const display_name = parseDisplayName(formData.get("display_name"));
-    patch.display_name = display_name;
-    patch.bio = parseBio(formData.get("bio"));
+    const existing = await fetchProfileByUserId(supabase, user.id);
+    if (!existing) {
+      return { error: "プロフィールが見つかりません。" };
+    }
 
-    const rawUsername = String(formData.get("username") ?? "");
-    const newUsername = await validateUsernameForSave(
-      supabase,
-      rawUsername,
-      user.id,
-    );
-    patch.username = newUsername;
+    const patch: UpdateProfileInput = {
+      display_name: parseDisplayName(formData.get("display_name")),
+      bio: parseBio(formData.get("bio")),
+      username: await validateUsernameForSave(
+        supabase,
+        String(formData.get("username") ?? ""),
+        existing.username,
+      ),
+    };
 
-    const avatarUrl = formData.get("avatar_url");
-    if (avatarUrl !== null) {
-      const url = String(avatarUrl).trim();
-      patch.avatar_url = url || null;
+    const avatarUrl = parseAvatarUrl(formData.get("avatar_url"), user.id);
+    if (avatarUrl !== undefined) {
+      patch.avatar_url = avatarUrl;
     }
 
     const updated = await updateProfileByUserId(supabase, user.id, patch);
     if (existing.avatar_url && existing.avatar_url !== updated.avatar_url) {
       await deleteStoredAvatar(supabase, user.id, existing.avatar_url);
     }
-    after(() =>
-      revalidatePublicProfile(updated.username, existing.username),
-    );
+    schedulePublicProfileRevalidation(updated.username, existing.username);
 
     return {
       success: "プロフィールを保存しました。",
@@ -154,7 +183,10 @@ export async function updateProfile(
     };
   } catch (error) {
     return {
-      error: error instanceof Error ? error.message : "プロフィールの更新に失敗しました。",
+      error:
+        error instanceof Error
+          ? error.message
+          : "プロフィールの更新に失敗しました。",
     };
   }
 }
@@ -190,15 +222,18 @@ export async function uploadAvatar(
     return { error: validation.error };
   }
 
+  const objectPath = `${user.id}/${randomUUID()}.webp`;
+  let uploaded = false;
+
   try {
     const sharp = (await import("sharp")).default;
     const buffer = Buffer.from(await file.arrayBuffer());
     const processed = await sharp(buffer)
+      .rotate()
       .resize(512, 512, { fit: "cover" })
       .webp({ quality: 85 })
       .toBuffer();
 
-    const objectPath = `${user.id}/${randomUUID()}.webp`;
     const { error: uploadError } = await supabase.storage
       .from("profile-images")
       .upload(objectPath, processed, {
@@ -210,6 +245,7 @@ export async function uploadAvatar(
       console.error("uploadAvatar storage error:", uploadError);
       return { error: "画像のアップロードに失敗しました。" };
     }
+    uploaded = true;
 
     const {
       data: { publicUrl },
@@ -225,7 +261,7 @@ export async function uploadAvatar(
       updatedProfile = await updateProfileByUserId(supabase, user.id, {
         avatar_url: publicUrl,
       });
-      after(() => revalidatePublicProfile(existing.username));
+      schedulePublicProfileRevalidation(existing.username);
     }
 
     if (previousUrl && previousUrl !== publicUrl) {
@@ -234,6 +270,14 @@ export async function uploadAvatar(
 
     return { url: publicUrl, profile: updatedProfile };
   } catch (error) {
+    if (uploaded) {
+      const { error: cleanupError } = await supabase.storage
+        .from("profile-images")
+        .remove([objectPath]);
+      if (cleanupError) {
+        console.error("uploadAvatar cleanup error:", cleanupError);
+      }
+    }
     console.error("uploadAvatar processing error:", error);
     return { error: "画像の処理に失敗しました。" };
   }
@@ -243,26 +287,32 @@ export async function removeAvatar(
   currentUrl?: string | null,
 ): Promise<ProfileActionState> {
   const { supabase, user } = await requireUser();
-  const existing = await fetchProfileByUserId(supabase, user.id);
-  const urlToDelete = existing?.avatar_url ?? currentUrl ?? null;
 
-  if (!existing && !urlToDelete) {
-    return {};
-  }
+  try {
+    const existing = await fetchProfileByUserId(supabase, user.id);
+    const urlToDelete = existing?.avatar_url ?? currentUrl ?? null;
 
-  if (existing) {
-    const profile = await updateProfileByUserId(supabase, user.id, {
-      avatar_url: null,
-    });
-    after(() => revalidatePublicProfile(existing.username));
+    if (!existing && !urlToDelete) {
+      return {};
+    }
+
+    if (existing) {
+      const profile = await updateProfileByUserId(supabase, user.id, {
+        avatar_url: null,
+      });
+      schedulePublicProfileRevalidation(existing.username);
+      await deleteStoredAvatar(supabase, user.id, urlToDelete);
+      return {
+        success: "プロフィール画像を削除しました。",
+        profile,
+      };
+    }
+
     await deleteStoredAvatar(supabase, user.id, urlToDelete);
-    return {
-      success: "プロフィール画像を削除しました。",
-      profile,
-    };
+
+    return { success: "プロフィール画像を削除しました。" };
+  } catch (error) {
+    console.error("removeAvatar error:", error);
+    return { error: "プロフィール画像の削除に失敗しました。" };
   }
-
-  await deleteStoredAvatar(supabase, user.id, urlToDelete);
-
-  return { success: "プロフィール画像を削除しました。" };
 }

@@ -24,17 +24,35 @@ type EditRecordPageContentProps = {
   recordId?: string;
 };
 
+type ResolvedState = {
+  id: string;
+  records: SakememRecord[];
+};
+
 export function EditRecordPageContent({
   recordId,
 }: EditRecordPageContentProps = {}) {
   const params = useParams<{ id?: string }>();
   const id = recordId ?? params.id ?? "";
+  const [supabase] = useState(createClient);
   const { status, records, error, loadRecords } = useRecords();
-  const [resolvedRecords, setResolvedRecords] = useState<SakememRecord[]>([]);
+  const [resolvedState, setResolvedState] = useState<ResolvedState | null>(null);
   const cachedRecord = records.find((candidate) => candidate.id === id) ?? null;
+
   const context = useMemo(() => {
-    const availableRecords = [...records, ...resolvedRecords];
-    const record = availableRecords.find((candidate) => candidate.id === id) ?? null;
+    // RecordsProvider の最新キャッシュを優先しつつ、未読込のペア・候補だけを補完する
+    const byId = new Map<string, SakememRecord>();
+    if (resolvedState?.id === id) {
+      for (const candidate of resolvedState.records) {
+        byId.set(candidate.id, candidate);
+      }
+    }
+    for (const candidate of records) {
+      byId.set(candidate.id, candidate);
+    }
+
+    const availableRecords = Array.from(byId.values());
+    const record = byId.get(id) ?? null;
     if (!record) return null;
 
     return {
@@ -42,7 +60,7 @@ export function EditRecordPageContent({
       partners: getPartners(availableRecords, record),
       linkCandidates: filterLinkCandidates(availableRecords, record),
     };
-  }, [id, records, resolvedRecords]);
+  }, [id, records, resolvedState]);
 
   useEffect(() => {
     void loadRecords().catch(() => undefined);
@@ -54,10 +72,13 @@ export function EditRecordPageContent({
     }
 
     let active = true;
-    const supabase = createClient();
     void Promise.resolve(cachedRecord ?? fetchRecordById(supabase, id))
       .then(async (record) => {
-        if (!record || !active) return;
+        if (!active) return;
+        if (!record) {
+          setResolvedState({ id, records: [] });
+          return;
+        }
         const [partners, candidates] = await Promise.all([
           record.pair_id
             ? fetchRecordsByPairId(supabase, record.pair_id)
@@ -65,17 +86,24 @@ export function EditRecordPageContent({
           fetchUnpairedOppositeRecords(supabase, record.category),
         ]);
         if (active) {
-          setResolvedRecords([record, ...partners, ...candidates]);
+          setResolvedState({ id, records: [record, ...partners, ...candidates] });
         }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) {
+          setResolvedState({ id, records: [] });
+        }
+      });
 
     return () => {
       active = false;
     };
-  }, [cachedRecord, id, status]);
+  }, [cachedRecord, id, status, supabase]);
 
-  if (status === "idle" || status === "loading") {
+  const isResolvingMissingRecord =
+    status === "ready" && Boolean(id) && !cachedRecord && resolvedState?.id !== id;
+
+  if (status === "idle" || status === "loading" || isResolvingMissingRecord) {
     return <EditRecordPageSkeleton />;
   }
 
@@ -88,7 +116,7 @@ export function EditRecordPageContent({
         <button
           type="button"
           className="text-sm font-medium text-zinc-700 underline"
-          onClick={() => void loadRecords({ force: true })}
+          onClick={() => void loadRecords({ force: true }).catch(() => undefined)}
         >
           再試行する
         </button>
@@ -131,7 +159,7 @@ export function EditRecordPageContent({
   );
 }
 
-export function EditRecordPageSkeleton() {
+function EditRecordPageSkeleton() {
   return (
     <div
       className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6 sm:py-10"

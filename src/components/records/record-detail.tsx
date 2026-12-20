@@ -1,10 +1,9 @@
-import Link from "next/link";
 import { getCategoryLabel } from "@/lib/constants/categories";
+import { hasDrinkStyles } from "@/lib/constants/drink-styles";
 import {
   STYLE_AWARE_FLAVOR_LABELS,
-  hasDrinkStyles,
-} from "@/lib/constants/drink-styles";
-import { getFlavorMetricDefs } from "@/lib/constants/flavor-metrics";
+  getFlavorMetricDefs,
+} from "@/lib/constants/flavor-metrics";
 import type { SakememRecord } from "@/lib/types/record";
 import { cx } from "@/components/ui/styles";
 import { DeleteRecordButton } from "./delete-record-button";
@@ -19,11 +18,6 @@ type RecordDetailProps = {
   nested?: boolean;
   shareUsername?: string | null;
   pairRecords?: SakememRecord[];
-  author?: {
-    username: string;
-    displayName: string;
-    href?: string;
-  };
   className?: string;
 };
 
@@ -33,7 +27,6 @@ export function RecordDetail({
   nested = false,
   shareUsername = null,
   pairRecords = [],
-  author,
   className,
 }: RecordDetailProps) {
   const flavorDefs = buildFlavorMetricDefs(record);
@@ -51,14 +44,6 @@ export function RecordDetail({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          {author ? (
-            <Link
-              href={author.href ?? `/@${author.username}`}
-              className="mb-2 inline-block text-xs text-zinc-500 hover:text-zinc-700"
-            >
-              {author.displayName} @{author.username}
-            </Link>
-          ) : null}
           <span className="inline-flex rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-600">
             {getCategoryLabel(record.category)}
           </span>

@@ -1,3 +1,5 @@
+import { sanitizeNextPath } from "./safe-redirect";
+
 type ClientAuthStatus = "loading" | "authenticated" | "anonymous";
 
 export function getClientAuthRedirect(
@@ -6,9 +8,6 @@ export function getClientAuthRedirect(
 ): string | null {
   if (status !== "anonymous") return null;
 
-  const safePathname =
-    pathname.startsWith("/") && !pathname.startsWith("//")
-      ? pathname
-      : "/records";
+  const safePathname = sanitizeNextPath(pathname, "/records");
   return `/login?next=${encodeURIComponent(safePathname)}`;
 }

@@ -1,3 +1,5 @@
+"use client";
+
 import { useState } from "react";
 import { Select, TextArea } from "@/components/ui/inputs";
 import { isFoodCategory } from "@/lib/constants/categories";
@@ -67,9 +69,14 @@ export function RecordCoreFields({
   const isFood = isFoodCategory(category);
   const showStyleSelect = hasDrinkStyles(category);
   const [style, setStyle] = useState(defaultStyle ?? "");
+  const validStyle =
+    showStyleSelect &&
+    style &&
+    getDrinkStyleOptions(category).some((option) => option.key === style)
+      ? style
+      : "";
   const stylePlaceholder = getSubInfoPlaceholderForCategory(category);
-  const resolvedSubInfoPlaceholder =
-    stylePlaceholder ?? subInfoPlaceholder;
+  const resolvedSubInfoPlaceholder = stylePlaceholder ?? subInfoPlaceholder;
 
   return (
     <>
@@ -78,7 +85,7 @@ export function RecordCoreFields({
           id={`${prefix}_style`}
           name={`${prefix}_style`}
           label="種類"
-          value={style}
+          value={validStyle}
           onChange={(event) => setStyle(event.target.value)}
         >
           <option value="">未選択</option>
@@ -117,10 +124,10 @@ export function RecordCoreFields({
         defaultValue={defaultRating}
       />
       <FlavorMetricsInput
-        key={showStyleSelect ? style || "default" : category}
+        key={`${category}:${validStyle || "default"}`}
         prefix={prefix}
         category={category}
-        style={showStyleSelect ? style || null : undefined}
+        style={showStyleSelect ? validStyle || null : undefined}
         defaultValues={defaultFlavorMetrics}
       />
 

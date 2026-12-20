@@ -34,31 +34,29 @@ export function useSakeSuggestions(
   onSelect?: (suggestion: SakeSuggestion) => void,
 ): UseSakeSuggestionsResult {
   const [state, setState] = useState<SuggestionsState>(INITIAL_STATE);
+  const trimmed = query.trim();
+  const active = enabled && trimmed.length >= 1;
 
   useEffect(() => {
-    if (!enabled) {
+    if (!active) {
       return;
     }
 
-    const trimmed = query.trim();
-    if (trimmed.length < 1) {
-      return;
-    }
-
-    let cancelled = false;
+    const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setState((prev) => ({ ...prev, isLoading: true }));
 
       try {
         const response = await fetch(
           `/api/sakenowa/suggest?q=${encodeURIComponent(trimmed)}`,
+          { signal: controller.signal },
         );
         const payload = (await response.json()) as {
           suggestions?: SakeSuggestion[];
         };
         const next = payload.suggestions ?? [];
 
-        if (!cancelled) {
+        if (!controller.signal.aborted) {
           setState({
             suggestions: next,
             isOpen: next.length > 0,
@@ -67,22 +65,17 @@ export function useSakeSuggestions(
           });
         }
       } catch {
-        if (!cancelled) {
-          setState({
-            suggestions: [],
-            isOpen: false,
-            isLoading: false,
-            highlightedIndex: -1,
-          });
+        if (!controller.signal.aborted) {
+          setState(INITIAL_STATE);
         }
       }
     }, DEBOUNCE_MS);
 
     return () => {
-      cancelled = true;
+      controller.abort();
       window.clearTimeout(timer);
     };
-  }, [enabled, query]);
+  }, [active, trimmed]);
 
   const open = useCallback(() => {
     setState((prev) =>
@@ -104,8 +97,10 @@ export function useSakeSuggestions(
     setState((prev) => ({ ...prev, highlightedIndex: index }));
   }, []);
 
+  const effectiveState = active ? state : INITIAL_STATE;
+
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    const { suggestions, isOpen, highlightedIndex } = state;
+    const { suggestions, isOpen, highlightedIndex } = effectiveState;
     if (!isOpen || suggestions.length === 0) {
       return;
     }
@@ -132,7 +127,9 @@ export function useSakeSuggestions(
       case "Enter":
         if (highlightedIndex >= 0) {
           event.preventDefault();
-          onSelect?.(suggestions[highlightedIndex]);
+          const selected = suggestions[highlightedIndex];
+          setState(INITIAL_STATE);
+          onSelect?.(selected);
         }
         break;
 
@@ -143,7 +140,7 @@ export function useSakeSuggestions(
   }
 
   return {
-    ...state,
+    ...effectiveState,
     open,
     close,
     reset,

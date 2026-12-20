@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { Check, Link2, Minus } from "lucide-react";
+import { useActionState, useState } from "react";
 import {
   linkRecordPair,
   unlinkRecordPair,
@@ -77,17 +78,9 @@ function PairingRecordCard({
         {selectable && selected ? (
           <span
             className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-white"
-            aria-hidden
+            aria-hidden="true"
           >
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              className="h-3 w-3"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
-            </svg>
+            <Check className="h-3 w-3" strokeWidth={2.5} />
           </span>
         ) : null}
       </div>
@@ -154,18 +147,7 @@ function PairConnector() {
       aria-hidden
     >
       <div className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-400 shadow-sm">
-        <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="1.5">
-          <path
-            d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <Link2 className="h-4 w-4" aria-hidden="true" />
       </div>
     </div>
   );
@@ -181,18 +163,7 @@ function EmptyPairingState({
   return (
     <div className="flex flex-col items-center rounded-xl border border-dashed border-zinc-300 bg-white px-4 py-8 text-center">
       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-zinc-100 text-zinc-400">
-        <svg viewBox="0 0 24 24" fill="none" className="h-6 w-6" stroke="currentColor" strokeWidth="1.5">
-          <path
-            d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <Link2 className="h-6 w-6" aria-hidden="true" />
       </div>
       <p className="mt-3 text-sm font-medium text-zinc-700">{message}</p>
       {hint ? (
@@ -207,32 +178,39 @@ export function RecordPairingSection({
   partners,
   linkCandidates,
 }: RecordPairingSectionProps) {
-  const [unlinkState, unlinkAction, unlinking] = useActionState(
-    unlinkRecordPair,
-    initialState,
-  );
-  const [linkState, linkAction, linking] = useActionState(
-    linkRecordPair,
-    initialState,
-  );
   const { upsertRecords } = useRecords();
+  const [lastResult, setLastResult] = useState<RecordActionState | null>(null);
 
-  useEffect(() => {
-    if (unlinkState?.records) {
-      upsertRecords(unlinkState.records);
+  async function runUnlink(
+    prevState: RecordActionState | null,
+    formData: FormData,
+  ): Promise<RecordActionState> {
+    const result = await unlinkRecordPair(prevState, formData);
+    setLastResult(result);
+    if (!result.error && result.records) {
+      upsertRecords(result.records);
     }
-  }, [unlinkState, upsertRecords]);
+    return result;
+  }
 
-  useEffect(() => {
-    if (linkState?.records) {
-      upsertRecords(linkState.records);
+  async function runLink(
+    prevState: RecordActionState | null,
+    formData: FormData,
+  ): Promise<RecordActionState> {
+    const result = await linkRecordPair(prevState, formData);
+    setLastResult(result);
+    if (!result.error && result.records) {
+      upsertRecords(result.records);
     }
-  }, [linkState, upsertRecords]);
+    return result;
+  }
+
+  const [, unlinkAction, unlinking] = useActionState(runUnlink, initialState);
+  const [, linkAction, linking] = useActionState(runLink, initialState);
 
   const pending = unlinking || linking;
-  const lastError = unlinkState?.error ?? linkState?.error;
-  const lastSuccess =
-    (unlinkState && !unlinkState.error) || (linkState && !linkState.error);
+  const lastError = lastResult?.error;
+  const lastSuccess = Boolean(lastResult && !lastResult.error);
 
   const allRecords = [record, ...partners];
   const { drinks, foods } = splitDrinksAndFoods(allRecords);
@@ -354,16 +332,7 @@ function CurrentPairGroup({
             disabled={pending}
             className="text-zinc-600"
           >
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              className="mr-1.5 h-3.5 w-3.5"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              aria-hidden
-            >
-              <path d="M4 8h8" strokeLinecap="round" />
-            </svg>
+            <Minus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
             {pending ? "処理中..." : "この記録をペアから外す"}
           </Button>
         </form>

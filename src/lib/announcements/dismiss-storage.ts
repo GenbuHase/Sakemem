@@ -26,17 +26,26 @@ export function getDismissedAnnouncementIds(): string[] {
 export function dismissAnnouncement(id: string): void {
   const ids = new Set(getDismissedAnnouncementIds());
   ids.add(id);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify([...ids]));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([...ids]));
+  } catch {
+    // プライベートブラウズや容量超過時は保存をスキップする
+  }
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
 export function subscribeDismissedAnnouncements(
   onStoreChange: () => void,
 ): () => void {
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key !== null && event.key !== STORAGE_KEY) return;
+    onStoreChange();
+  };
+
   window.addEventListener(CHANGE_EVENT, onStoreChange);
-  window.addEventListener("storage", onStoreChange);
+  window.addEventListener("storage", handleStorage);
   return () => {
     window.removeEventListener(CHANGE_EVENT, onStoreChange);
-    window.removeEventListener("storage", onStoreChange);
+    window.removeEventListener("storage", handleStorage);
   };
 }

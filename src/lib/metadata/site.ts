@@ -8,3 +8,8 @@ export function getMetadataBase(): URL {
   }
   return new URL(url);
 }
+
+export function truncateMetaText(text: string, max: number): string {
+  if (text.length <= max) return text;
+  return `${text.slice(0, max - 1)}…`;
+}

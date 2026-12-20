@@ -34,17 +34,22 @@ export function DeleteRecordButton({
         startTransition(async () => {
           const removedRecords = removeRecords([id]);
 
-          const result = await deleteRecord(id);
-          if (result.error) {
-            await loadRecords({ force: true }).catch(() => {
-              upsertRecords(removedRecords);
-            });
-            window.alert(result.error);
-            return;
-          }
+          try {
+            const result = await deleteRecord(id);
+            if (result.error) {
+              await loadRecords({ force: true }).catch(() => {
+                upsertRecords(removedRecords);
+              });
+              window.alert(result.error);
+              return;
+            }
 
-          if (result.records) {
-            upsertRecords(result.records);
+            if (result.records) {
+              upsertRecords(result.records);
+            }
+          } catch {
+            upsertRecords(removedRecords);
+            window.alert("記録の削除に失敗しました。通信環境を確認してください。");
           }
         });
       }}

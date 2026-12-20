@@ -1,14 +1,20 @@
 import type { SakememRecord } from "@/lib/types/record";
 
+export function compareRecordsDesc(
+  a: Pick<SakememRecord, "date" | "created_at" | "id">,
+  b: Pick<SakememRecord, "date" | "created_at" | "id">,
+): number {
+  return (
+    b.date.localeCompare(a.date) ||
+    b.created_at.localeCompare(a.created_at) ||
+    b.id.localeCompare(a.id)
+  );
+}
+
 export function sortCachedRecords(
   records: SakememRecord[],
 ): SakememRecord[] {
-  return records.toSorted(
-    (a, b) =>
-      b.date.localeCompare(a.date) ||
-      b.created_at.localeCompare(a.created_at) ||
-      b.id.localeCompare(a.id),
-  );
+  return records.toSorted(compareRecordsDesc);
 }
 
 export function upsertCachedRecords(
