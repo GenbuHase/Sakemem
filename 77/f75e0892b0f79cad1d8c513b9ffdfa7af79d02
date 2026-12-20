@@ -1,0 +1,56 @@
+package.json
+  h_949a05ab995868 3
+src/app/actions/profiles.ts
+  h_949a05ab995868 366,370-379,382-384
+src/app/actions/records.ts
+  h_949a05ab995868 8-14,49-110,203-212,218,320-335,417,422-425,436-501
+src/app/profile/[username]/[id]/page.tsx
+  h_949a05ab995868 32-35,54
+src/app/profile/[username]/page.tsx
+  h_949a05ab995868 53,109
+src/components/records/edit-record-form.tsx
+  h_949a05ab995868 4,22-23,26,35,40-41,47-61,173-180,192-202
+src/components/records/pair-record-card.tsx
+  h_949a05ab995868 10,22,49,62
+src/components/records/record-detail.tsx
+  h_949a05ab995868 11,41,52,116-119
+src/components/records/record-form.tsx
+  h_949a05ab995868 43,65,330-333,345-355
+src/components/records/record-image-upload.tsx
+  h_949a05ab995868 1-172
+src/components/records/record-image.tsx
+  h_949a05ab995868 1-30
+src/components/records/shared-record-content.tsx
+  h_949a05ab995868 10,17,39,43-49
+src/components/records/timeline-container.tsx
+  h_949a05ab995868 17,60-61,217-245,312
+src/components/records/timeline.tsx
+  h_949a05ab995868 16,32,73-77,87
+src/lib/announcements/changelog.ts
+  h_949a05ab995868 5-17
+src/lib/records/record-image.test.ts
+  h_949a05ab995868 1-57
+src/lib/records/record-image.ts
+  h_949a05ab995868 1-114
+src/lib/sharing/mask-record.ts
+  h_949a05ab995868 19,47
+src/lib/sharing/public-data.ts
+  h_949a05ab995868 4,75-80,83-84,94,100,112-117
+src/lib/supabase/database.types.ts
+  h_949a05ab995868 28
+src/lib/types/record.ts
+  h_949a05ab995868 38
+supabase/migrations/20261221020000_record_images.sql
+  h_949a05ab995868 1-293
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "77f75e0892b0f79cad1d8c513b9ffdfa7af79d02",
+  "prompts": {},
+  "humans": {
+    "h_949a05ab995868": {
+      "author": "Genbu Hase <14960841+GenbuHase@users.noreply.github.com>"
+    }
+  }
+}
