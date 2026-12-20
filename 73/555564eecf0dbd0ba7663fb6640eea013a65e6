@@ -1,0 +1,72 @@
+package.json
+  h_949a05ab995868 3
+.env.example
+  h_949a05ab995868 12-16
+src/app/(site)/privacy/page.tsx
+  h_949a05ab995868 4,66-67
+src/app/(site)/terms/page.tsx
+  h_949a05ab995868 3,73-74
+src/app/actions/profiles.ts
+  h_949a05ab995868 69-97,100,105,152-154,198-199,206,257-260,303,327,340,347,366,368,371-378
+src/app/globals.css
+  h_949a05ab995868 4-112,136
+src/app/layout.tsx
+  h_949a05ab995868 43-46,49-50,61,64-69
+src/components/header.tsx
+  h_949a05ab995868 17,21,26,58-65
+src/components/legal/operator-contact-section.tsx
+  h_949a05ab995868 1-47
+src/components/profiles/account-settings-page-content.tsx
+  h_949a05ab995868 7,183-189
+src/components/records/delete-record-button.tsx
+  h_949a05ab995868 3,19-20,24-33,35-43,45-115
+src/components/records/drink-identity-fields.tsx
+  h_949a05ab995868 30-31,53-54,57-58,133,189-196,198-216
+src/components/records/edit-record-form.tsx
+  h_949a05ab995868 4,20,32,34,36-39,91,95-101,146-147
+src/components/records/pair-food-fields.tsx
+  h_949a05ab995868 3,11-16,23-28,51-56
+src/components/records/record-core-fields.tsx
+  h_949a05ab995868 38-39,67-68,124-125
+src/components/records/record-form.tsx
+  h_949a05ab995868 4-12,17,28-37,48-50,52-54,60-72,78-83,86-102,105-147,154-160,193,200,206-225,227,229-248,250-267,269-287,289-326,328-343,350-351,360-361,396-416
+src/components/records/timeline-container.tsx
+  h_949a05ab995868 17-21,60-64,119-123,125,127-128,132-134,164,166-206,212,215-216,239-245,248-250,252,268-272,286,297
+src/components/theme/theme-settings-control.tsx
+  h_949a05ab995868 1-63
+src/lib/announcements/changelog.ts
+  h_949a05ab995868 5-19
+src/lib/metadata/site.ts
+  h_949a05ab995868 16-42
+src/lib/profiles/delete-avatar-storage.test.ts
+  h_949a05ab995868 76-101
+src/lib/profiles/delete-avatar-storage.ts
+  h_949a05ab995868 80-85,87,96,100,103-108,114,125
+src/lib/records/draft-storage.test.ts
+  h_949a05ab995868 1-53
+src/lib/records/draft-storage.ts
+  h_949a05ab995868 1-152
+src/lib/records/history-suggestions.test.ts
+  h_949a05ab995868 1-44
+src/lib/records/history-suggestions.ts
+  h_949a05ab995868 1-44
+src/lib/records/repository.ts
+  h_949a05ab995868 11,322-360
+src/lib/supabase/database.types.ts
+  h_949a05ab995868 66-81,165-186
+src/lib/theme/color-scheme.ts
+  h_949a05ab995868 1-65
+supabase/migrations/20261221010000_search_and_avatar_folder.sql
+  h_949a05ab995868 1-242
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "73555564eecf0dbd0ba7663fb6640eea013a65e6",
+  "prompts": {},
+  "humans": {
+    "h_949a05ab995868": {
+      "author": "Genbu Hase <14960841+GenbuHase@users.noreply.github.com>"
+    }
+  }
+}
