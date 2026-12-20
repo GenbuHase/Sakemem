@@ -1,0 +1,40 @@
+package.json
+  h_949a05ab995868 3
+README.md
+  h_949a05ab995868 34-37,48,50-57,102,104-112
+Sakemem_Context.md
+  h_949a05ab995868 224,228
+src/app/profile/[username]/[id]/opengraph-image.tsx
+  h_949a05ab995868 8-11,26-29,35-41,49,51,54,76-84,88-91,94-103,105-121,123-143
+src/components/providers/auth-provider.tsx
+  h_949a05ab995868 15,138,144
+src/components/providers/records-provider.tsx
+  h_949a05ab995868 16-19,35-36,55-56,67-87,124-134,224-225,236,243
+src/components/records/records-page-content.tsx
+  h_949a05ab995868 33,78-95
+src/lib/announcements/changelog.ts
+  h_949a05ab995868 5-15
+src/lib/metadata/og-image-utils.test.ts
+  h_949a05ab995868 6,139-162
+src/lib/metadata/og-image-utils.ts
+  h_949a05ab995868 176-184,188-215,240,249-268
+src/lib/metadata/record-share.test.ts
+  h_949a05ab995868 1-78
+src/lib/records/offline-snapshot.test.ts
+  h_949a05ab995868 1-62
+src/lib/records/offline-snapshot.ts
+  h_949a05ab995868 1-70
+src/lib/sakenowa/client.test.ts
+  h_949a05ab995868 84-122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "894c6c0f00c28e1437a47037fd49207bc5feab85",
+  "prompts": {},
+  "humans": {
+    "h_949a05ab995868": {
+      "author": "Genbu Hase <14960841+GenbuHase@users.noreply.github.com>"
+    }
+  }
+}
