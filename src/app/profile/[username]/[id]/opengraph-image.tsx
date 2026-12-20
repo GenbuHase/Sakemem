@@ -5,7 +5,10 @@ import {
   loadOgFonts,
   OG_FONT_FAMILY,
 } from "@/lib/metadata/og-fonts";
-import { truncateOgText } from "@/lib/metadata/og-image-utils";
+import {
+  fetchOgRecordImageDataUrl,
+  truncateOgText,
+} from "@/lib/metadata/og-image-utils";
 import { siteName } from "@/lib/metadata/site";
 import { getPairPartnerNames } from "@/lib/sharing/build-share-text";
 import { getSharedRecordPageData } from "@/lib/sharing/public-data";
@@ -20,13 +23,22 @@ type Props = {
 
 export default async function Image({ params }: Props) {
   const { username, id } = await params;
-  const { record, pairRecords } = await getSharedRecordPageData(username, id);
+  const { record, pairRecords, imageUrls } = await getSharedRecordPageData(
+    username,
+    id,
+  );
 
   if (!record) {
     return new Response("Not Found", { status: 404 });
   }
 
-  const fonts = await loadOgFonts();
+  const signedPhotoUrl = record.image_path
+    ? imageUrls[record.image_path]
+    : null;
+  const [fonts, photoDataUrl] = await Promise.all([
+    loadOgFonts(),
+    fetchOgRecordImageDataUrl(signedPhotoUrl),
+  ]);
 
   let pairLabel = "";
   const partnerNames = getPairPartnerNames(pairRecords, record);
@@ -34,12 +46,12 @@ export default async function Image({ params }: Props) {
     pairLabel = `合わせて: ${partnerNames.join("、")}`;
   }
 
-  const recordName = truncateOgText(record.name, 32);
+  const recordName = truncateOgText(record.name, photoDataUrl ? 22 : 32);
   const producer = record.producer
-    ? truncateOgText(record.producer, 48)
+    ? truncateOgText(record.producer, photoDataUrl ? 28 : 48)
     : null;
   const pairLabelSanitized = pairLabel
-    ? truncateOgText(pairLabel, 64)
+    ? truncateOgText(pairLabel, photoDataUrl ? 34 : 64)
     : "";
   const profileUsername = truncateOgText(record.profile_username, 24);
   const profileDisplayName = truncateOgText(record.profile_display_name, 24);
@@ -61,40 +73,74 @@ export default async function Image({ params }: Props) {
           fontFamily: OG_FONT_FAMILY,
         }}
       >
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          <div
-            style={{
-              alignSelf: "flex-start",
-              padding: "8px 16px",
-              borderRadius: 999,
-              background: "rgba(255,255,255,0.15)",
-              fontSize: 24,
-            }}
-          >
-            {getCategoryLabel(record.category)}
-          </div>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 48,
+            flex: 1,
+          }}
+        >
           <div
             style={{
               display: "flex",
-              fontSize: 56,
-              fontWeight: 700,
-              lineHeight: 1.2,
+              flexDirection: "column",
+              gap: 16,
+              flex: 1,
+              minWidth: 0,
             }}
           >
-            {recordName}
-          </div>
-          {producer ? (
-            <div style={{ display: "flex", fontSize: 28, opacity: 0.85 }}>
-              {producer}
+            <div
+              style={{
+                alignSelf: "flex-start",
+                padding: "8px 16px",
+                borderRadius: 999,
+                background: "rgba(255,255,255,0.15)",
+                fontSize: 24,
+              }}
+            >
+              {getCategoryLabel(record.category)}
             </div>
-          ) : null}
-          <div style={{ display: "flex", fontSize: 36, color: "#fbbf24" }}>
-            {rating}
-          </div>
-          {pairLabelSanitized ? (
-            <div style={{ display: "flex", fontSize: 26, opacity: 0.9 }}>
-              {pairLabelSanitized}
+            <div
+              style={{
+                display: "flex",
+                fontSize: photoDataUrl ? 48 : 56,
+                fontWeight: 700,
+                lineHeight: 1.2,
+              }}
+            >
+              {recordName}
             </div>
+            {producer ? (
+              <div style={{ display: "flex", fontSize: 28, opacity: 0.85 }}>
+                {producer}
+              </div>
+            ) : null}
+            <div style={{ display: "flex", fontSize: 36, color: "#fbbf24" }}>
+              {rating}
+            </div>
+            {pairLabelSanitized ? (
+              <div style={{ display: "flex", fontSize: 26, opacity: 0.9 }}>
+                {pairLabelSanitized}
+              </div>
+            ) : null}
+          </div>
+
+          {photoDataUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={photoDataUrl}
+              alt=""
+              width={360}
+              height={360}
+              style={{
+                borderRadius: 24,
+                objectFit: "cover",
+                flexShrink: 0,
+                border: "2px solid rgba(255,255,255,0.18)",
+              }}
+            />
           ) : null}
         </div>
 

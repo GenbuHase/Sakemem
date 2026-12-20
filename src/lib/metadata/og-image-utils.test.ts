@@ -3,6 +3,7 @@ import {
   OG_BIO_MAX_LENGTH,
   OG_ELLIPSIS,
   isAllowedOgAvatarUrl,
+  isAllowedOgRecordImageUrl,
   sanitizeOgText,
   splitOgBioLineSegments,
   splitOgBioLines,
@@ -131,6 +132,30 @@ describe("isAllowedOgAvatarUrl", () => {
       isAllowedOgAvatarUrl(
         "http://example.com/storage/v1/object/public/profile-images/avatar.webp",
         "http://example.com",
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("isAllowedOgRecordImageUrl", () => {
+  it("accepts only matching Supabase origin signed record-images URLs", () => {
+    const supabaseUrl = "https://example.supabase.co";
+    expect(
+      isAllowedOgRecordImageUrl(
+        "https://example.supabase.co/storage/v1/object/sign/record-images/folder-1/photo.webp?token=abc",
+        supabaseUrl,
+      ),
+    ).toBe(true);
+    expect(
+      isAllowedOgRecordImageUrl(
+        "https://other.supabase.co/storage/v1/object/sign/record-images/folder-1/photo.webp?token=abc",
+        supabaseUrl,
+      ),
+    ).toBe(false);
+    expect(
+      isAllowedOgRecordImageUrl(
+        "https://example.supabase.co/storage/v1/object/sign/record-images/folder-1/%2e%2e/secret.webp?token=abc",
+        supabaseUrl,
       ),
     ).toBe(false);
   });

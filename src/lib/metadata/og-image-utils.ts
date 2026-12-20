@@ -173,15 +173,46 @@ export function isAllowedOgAvatarUrl(
   return isAllowedProfileAvatarUrl(avatarUrl, supabaseUrl);
 }
 
-export async function fetchOgAvatarDataUrl(
-  avatarUrl: string | null | undefined,
-): Promise<string | null> {
-  if (!avatarUrl || !isAllowedOgAvatarUrl(avatarUrl)) {
-    return null;
+const OG_RECORD_IMAGE_MARKER = "/storage/v1/object/sign/record-images/";
+const OG_RECORD_IMAGE_SIZE = 360;
+
+export function isAllowedOgRecordImageUrl(
+  signedUrl: string,
+  supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL,
+): boolean {
+  if (!supabaseUrl) {
+    return false;
   }
 
   try {
-    const response = await fetch(avatarUrl, {
+    if (/(?:%2e|\.\.)/i.test(signedUrl)) {
+      return false;
+    }
+
+    const target = new URL(signedUrl);
+    const supabase = new URL(supabaseUrl);
+    const isSecureSupabaseOrigin =
+      supabase.protocol === "https:" ||
+      (supabase.protocol === "http:" &&
+        ["localhost", "127.0.0.1", "[::1]"].includes(supabase.hostname));
+
+    return (
+      isSecureSupabaseOrigin &&
+      target.protocol === supabase.protocol &&
+      target.origin === supabase.origin &&
+      target.pathname.startsWith(OG_RECORD_IMAGE_MARKER)
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function fetchAndResizeOgImage(
+  imageUrl: string,
+  targetSize: number,
+): Promise<string | null> {
+  try {
+    const response = await fetch(imageUrl, {
       redirect: "error",
       signal: AbortSignal.timeout(OG_AVATAR_TIMEOUT_MS),
     });
@@ -206,7 +237,7 @@ export async function fetchOgAvatarDataUrl(
     }
 
     const png = await sharp(buffer)
-      .resize(OG_AVATAR_SIZE, OG_AVATAR_SIZE, { fit: "cover" })
+      .resize(targetSize, targetSize, { fit: "cover" })
       .png()
       .toBuffer();
 
@@ -214,4 +245,24 @@ export async function fetchOgAvatarDataUrl(
   } catch {
     return null;
   }
+}
+
+export async function fetchOgAvatarDataUrl(
+  avatarUrl: string | null | undefined,
+): Promise<string | null> {
+  if (!avatarUrl || !isAllowedOgAvatarUrl(avatarUrl)) {
+    return null;
+  }
+
+  return fetchAndResizeOgImage(avatarUrl, OG_AVATAR_SIZE);
+}
+
+export async function fetchOgRecordImageDataUrl(
+  signedUrl: string | null | undefined,
+): Promise<string | null> {
+  if (!signedUrl || !isAllowedOgRecordImageUrl(signedUrl)) {
+    return null;
+  }
+
+  return fetchAndResizeOgImage(signedUrl, OG_RECORD_IMAGE_SIZE);
 }

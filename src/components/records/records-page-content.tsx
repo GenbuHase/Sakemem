@@ -30,6 +30,7 @@ export function RecordsPageContent() {
     records,
     error,
     loadMoreError,
+    isOfflineSnapshot,
     hasMore,
     loadingMore,
     loadMoreRecords,
@@ -71,6 +72,24 @@ export function RecordsPageContent() {
       {latestAnnouncement ? (
         <div className="mb-6">
           <UpdateAnnouncementBanner announcement={latestAnnouncement} />
+        </div>
+      ) : null}
+
+      {isOfflineSnapshot ? (
+        <div
+          role="status"
+          className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+        >
+          <p>
+            通信できないため、端末に保存済みの最新記録を表示しています。
+          </p>
+          <button
+            type="button"
+            className="font-medium text-amber-800 underline underline-offset-2 hover:text-amber-950"
+            onClick={() => void loadRecords({ force: true }).catch(() => undefined)}
+          >
+            再試行する
+          </button>
         </div>
       ) : null}
 

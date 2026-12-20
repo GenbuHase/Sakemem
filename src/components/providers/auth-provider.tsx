@@ -12,6 +12,7 @@ import {
 } from "react";
 import { fetchProfileByUserId } from "@/lib/profiles/repository";
 import type { Profile } from "@/lib/profiles/types";
+import { clearRecordsSnapshot } from "@/lib/records/offline-snapshot";
 import { createClient } from "@/lib/supabase/client";
 
 type AuthStatus = "loading" | "authenticated" | "anonymous";
@@ -134,11 +135,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [loadProfile, status, userId]);
 
   const signOut = useCallback(async () => {
+    const signingOutUserId = currentUserIdRef.current;
     const { error } = await supabase.auth.signOut();
     if (error) {
       throw new Error("ログアウトに失敗しました。");
     }
 
+    clearRecordsSnapshot(signingOutUserId);
     applyUser(null);
   }, [applyUser, supabase]);
 

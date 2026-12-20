@@ -14,6 +14,10 @@ import {
   upsertCachedRecords,
 } from "@/lib/records/client-cache";
 import {
+  loadRecordsSnapshot,
+  saveRecordsSnapshot,
+} from "@/lib/records/offline-snapshot";
+import {
   fetchRecordsPage,
   type RecordsCursor,
 } from "@/lib/records/repository";
@@ -28,6 +32,8 @@ type RecordsContextValue = {
   records: SakememRecord[];
   error: string | null;
   loadMoreError: string | null;
+  isOfflineSnapshot: boolean;
+  snapshotSavedAt: string | null;
   loadRecords(options?: { force?: boolean }): Promise<SakememRecord[]>;
   loadMoreRecords(): Promise<SakememRecord[]>;
   hasMore: boolean;
@@ -46,6 +52,8 @@ export function RecordsProvider({ children }: { children: React.ReactNode }) {
   const [records, setRecords] = useState<SakememRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const [isOfflineSnapshot, setIsOfflineSnapshot] = useState(false);
+  const [snapshotSavedAt, setSnapshotSavedAt] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const statusRef = useRef<RecordsStatus>("idle");
@@ -56,15 +64,27 @@ export function RecordsProvider({ children }: { children: React.ReactNode }) {
   const loadMorePromiseRef = useRef<Promise<SakememRecord[]> | null>(null);
   const requestGenerationRef = useRef(0);
 
-  const commitRecords = useCallback((nextRecords: SakememRecord[]) => {
-    requestGenerationRef.current += 1;
-    const sorted = sortCachedRecords(nextRecords);
-    recordsRef.current = sorted;
-    statusRef.current = "ready";
-    setRecords(sorted);
-    setStatus("ready");
-    setError(null);
-  }, []);
+  const commitRecords = useCallback(
+    (
+      nextRecords: SakememRecord[],
+      options: { offlineSnapshot?: boolean; savedAt?: string | null } = {},
+    ) => {
+      requestGenerationRef.current += 1;
+      const sorted = sortCachedRecords(nextRecords);
+      recordsRef.current = sorted;
+      statusRef.current = "ready";
+      setRecords(sorted);
+      setStatus("ready");
+      setError(null);
+      setIsOfflineSnapshot(Boolean(options.offlineSnapshot));
+      setSnapshotSavedAt(options.offlineSnapshot ? (options.savedAt ?? null) : null);
+
+      if (userId && !options.offlineSnapshot) {
+        saveRecordsSnapshot(userId, sorted);
+      }
+    },
+    [userId],
+  );
 
   const loadRecords = useCallback(
     async ({ force = false }: { force?: boolean } = {}) => {
@@ -100,6 +120,17 @@ export function RecordsProvider({ children }: { children: React.ReactNode }) {
         .catch((cause: unknown) => {
           if (requestGenerationRef.current !== requestGeneration) {
             return recordsRef.current;
+          }
+          const snapshot = loadRecordsSnapshot(userId);
+          if (snapshot && snapshot.records.length > 0) {
+            nextCursorRef.current = null;
+            hasMoreRef.current = false;
+            setHasMore(false);
+            commitRecords(snapshot.records, {
+              offlineSnapshot: true,
+              savedAt: snapshot.savedAt,
+            });
+            return snapshot.records;
           }
           const message =
             cause instanceof Error
@@ -190,6 +221,8 @@ export function RecordsProvider({ children }: { children: React.ReactNode }) {
       records,
       error,
       loadMoreError,
+      isOfflineSnapshot,
+      snapshotSavedAt,
       loadRecords,
       loadMoreRecords,
       hasMore,
@@ -200,12 +233,14 @@ export function RecordsProvider({ children }: { children: React.ReactNode }) {
     [
       error,
       hasMore,
+      isOfflineSnapshot,
       loadMoreError,
       loadMoreRecords,
       loadRecords,
       loadingMore,
       records,
       removeRecords,
+      snapshotSavedAt,
       status,
       upsertRecords,
     ],

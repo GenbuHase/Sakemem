@@ -81,4 +81,43 @@ describe("searchSakeBrands", () => {
     expect(result).toHaveLength(1);
     expect(okFetch).toHaveBeenCalledTimes(2);
   });
+
+  it("ranks exact matches ahead of prefix, brand includes, and brewery includes", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        const url = String(input);
+        if (url.endsWith("/brands")) {
+          return new Response(
+            JSON.stringify({
+              brands: [
+                { id: 1, name: "別の銘柄", breweryId: 10 },
+                { id: 2, name: "シン・新政", breweryId: 20 },
+                { id: 3, name: "新政 No.6", breweryId: 20 },
+                { id: 4, name: "新政", breweryId: 20 },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            breweries: [
+              { id: 10, name: "新政関連酒造" },
+              { id: 20, name: "テスト酒造" },
+            ],
+          }),
+          { status: 200 },
+        );
+      }),
+    );
+
+    const results = await searchSakeBrands("新政");
+    expect(results.map((item) => item.brandName)).toEqual([
+      "新政",
+      "新政 No.6",
+      "シン・新政",
+      "別の銘柄",
+    ]);
+  });
 });

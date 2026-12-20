@@ -31,7 +31,10 @@ cp .env.example .env.local
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase プロジェクト URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon（公開）キー |
 | `NEXT_PUBLIC_SITE_URL` | アプリの公開 URL（認証リダイレクト・**共有リンク・OGP** に必須。ローカル: `http://localhost:3000`） |
-| `NEXT_PUBLIC_GA_ID` | Google Analytics 4 の測定 ID（任意。例: `G-XXXXXXXXXX`。未設定時は計測しない） |
+| `NEXT_PUBLIC_GA_ID` | Google Analytics 4 の測定 ID（任意。例: `G-XXXXXXXXXX`。同意時のみ計測） |
+| `NEXT_PUBLIC_OPERATOR_NAME` | 運営者名（任意。利用規約・プライバシーポリシーに表示） |
+| `NEXT_PUBLIC_CONTACT_EMAIL` | お問い合わせメールアドレス（任意。利用規約・プライバシーポリシーに表示） |
+| `NEXT_PUBLIC_REPORT_URL` | 不適切コンテンツ通報・削除依頼フォーム URL（任意） |
 
 ### 3. データベース
 
@@ -42,9 +45,16 @@ Supabase CLI または Supabase SQL Editor を使って、`supabase/migrations/`
 supabase db push
 ```
 
-SQL Editor で手動適用する場合は、`001_create_records.sql` から最新のタイムスタンプ付きマイグレーション（`20260828115745_secure_public_sharing_rpcs.sql`、`20260828125036_add_public_profile_record_count.sql`、`20261220141500_harden_security_and_pair_rpcs.sql` を含む）まで順に実行してください。
+SQL Editor で手動適用する場合は、`001_create_records.sql` から最新まで順に実行してください。
 
-> **注意:** `20261220141500_harden_security_and_pair_rpcs.sql` は RPC シグネチャ変更（`check_username_available` の引数変更、`get_public_profile` の `id` 除外、ペア操作のトランザクション RPC 追加）を含むため、本バージョンのデプロイ前に必ず DB へ適用してください。
+- `20260828115745_secure_public_sharing_rpcs.sql`
+- `20260828125036_add_public_profile_record_count.sql`
+- `20261220141500_harden_security_and_pair_rpcs.sql`
+- `20261221000000_service_hardening_and_stats.sql`
+- `20261221010000_search_and_avatar_folder.sql`
+- `20261221020000_record_images.sql`
+
+> **注意:** 本バージョンのデプロイ前に、`supabase/migrations/` 配下の最新マイグレーションまで必ず DB へ適用してください。
 
 ### 4. 開発サーバー
 
@@ -89,15 +99,16 @@ npm run dev
 
 ## 主な機能
 
-- メール / パスワード認証（Supabase Auth）
+- メール / パスワード認証（Supabase Auth：パスワード再設定・メール再送・OTP コールバック対応）
 - お酒のみ・おつまみのみ・ペアでの記録（`pair_id` によるペアリング、後から変更可能）
-- タイムライン一覧
-- 名前・カテゴリ・種別による検索・フィルタ
-- カテゴリ別の記録数・平均評価の分析
-- 日本酒カテゴリでのさけのわ API サジェスト
-- **共有（Phase A）:** プロフィール（`/@username`）、記録の公開範囲（`private` / `unlisted` / `public`）、共有ページ・動的 OGP、URL コピー / X intent / Web Share API
-- **プロフィール設定:** 画像の即時アップロード、差し替え・削除時の Storage クリーンアップ、username 変更時の公開 URL プレビュー
-- **PWA / オフライン対応:** Serwist による Service Worker と `/~offline` フォールバック
-- **更新情報:** タイムライン上部のお知らせバナーと `/changelog` ページ
+- 記録への写真添付（非公開バケット `record-images` + 署名 URL、`sharp` による最大 1200px WebP 最適化）
+- タイムライン一覧（50件ページング・オフライン閲覧スナップショット・インライン削除確認）
+- 名前・カテゴリ・種別による検索・フィルタ（51件以上はサーバー側全文検索 RPC 対応）
+- カテゴリ別の記録数・平均評価の分析（51件以上は全件統計 RPC 対応）
+- 日本酒カテゴリでのさけのわ API サジェスト（関連度順）、過去記録からの履歴入力補完（場所・名前・製造元）
+- **共有（Phase A）:** プロフィール（`/@username`）、記録の公開範囲（`private` / `unlisted` / `public`、既定で場所非共有）、共有ページ・動的 OGP（添付写真対応）、URL コピー / 共有文コピー / X intent / Web Share API
+- **プロフィール・アカウント設定:** 画像の即時アップロード（ランダム UUID フォルダで Auth UUID 非露出）、差し替え・削除時の Storage クリーンアップ、username 予約語制限・変更プレビュー、パスワード変更、JSON/CSV エクスポート、退会、表示テーマ切替（システム / ライト / ダーク）
+- **PWA / オフライン対応:** Serwist による Service Worker、`/records` オフライン閲覧スナップショット、新規記録の下書き自動保存・復元、`/~offline` フォールバック
+- **法務・更新情報:** 公開 `/changelog`、`/terms`（利用規約）、`/privacy`（プライバシーポリシー・GA オプトイン設定）
 
 共有機能の設計・実装詳細は [docs/sharing-feature.md](./docs/sharing-feature.md) と [docs/sharing-implementation-plan.md](./docs/sharing-implementation-plan.md) を参照してください。

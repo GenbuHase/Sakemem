@@ -221,11 +221,11 @@ src/
 | Step 10 | パフォーマンス改善（タイムラインのクライアントサイド移行、即時ローディング遷移の導入） | ✅ 完了 |
 | Step 11 | 共有機能 Phase A（プロフィール、公開範囲、公開ページ、動的 OGP、共有 UI） | ✅ 完了 |
 
-**現状:** MVP・パフォーマンス改善に加え、共有機能 Phase A まで実装済み（`alpha-0.3.18`）。2026-06-29 時点でプロフィール画像のアップロード即時 DB 反映・Storage クリーンアップ・username 変更 UX も反映済み。2026-07-04 にモジュール境界整理・UI 共通化（PairRecordCard、revalidate 一元化等）を実施。Phase B（フォロー・フィード等）は未着手。各環境への `005_sharing_and_profiles.sql` 適用と本番 OG 検証はデプロイ時に実施。
+**現状:** MVP・パフォーマンス改善・共有機能 Phase A に加え、`alpha-0.6.4` 時点でセキュリティ堅牢化、パスワード再設定・退会・JSON/CSV エクスポート、利用規約・プライバシーポリシー（GA オプトイン対応）、ダークモード、サーバー側検索・全件統計 RPC、アバター UUID 非露出化、記録への写真添付（非公開バケット `record-images` + 署名 URL + 共有 OG 画像対応）、オフライン下書き保存・閲覧スナップショット、履歴入力補完まで実装済み。Phase B（フォロー・フィード等）は未着手。各環境へのマイグレーション適用と本番 OG 検証はデプロイ時に実施。
 
 ### 関連ファイル
 
-- **マイグレーション:** `supabase/migrations/` 配下の全 SQL ファイル（`001_create_records.sql` 〜 `005_sharing_and_profiles.sql`、`20260828115745_secure_public_sharing_rpcs.sql`、`20260828125036_add_public_profile_record_count.sql`、`20261220141500_harden_security_and_pair_rpcs.sql`）
+- **マイグレーション:** `supabase/migrations/` 配下の全 SQL ファイル（`001_create_records.sql` 〜 `005_sharing_and_profiles.sql`、`20260828115745_secure_public_sharing_rpcs.sql`、`20260828125036_add_public_profile_record_count.sql`、`20261220141500_harden_security_and_pair_rpcs.sql`、`20261221000000_service_hardening_and_stats.sql`、`20261221010000_search_and_avatar_folder.sql`、`20261221020000_record_images.sql`）
 - **共有機能ドキュメント:** `docs/sharing-feature.md`, `docs/sharing-implementation-plan.md`
 - **環境変数テンプレート:** `.env.example`
 - **セットアップ・デプロイ手順:** `README.md`（ローカル確認は implementation-plan §15）
