@@ -1,6 +1,6 @@
 {
   "name": "@genbuhase/sakemem",
-  "version": "alpha-0.6.5",
+  "version": "alpha-0.6.5.1",
   "private": true,
   "scripts": {
     "dev": "next dev",
