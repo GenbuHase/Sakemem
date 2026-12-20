@@ -24,11 +24,10 @@ export function applyColorSchemeMeta(preference: ColorSchemePreference): void {
     return;
   }
 
-  const meta = document.querySelector<HTMLMetaElement>(
-    'meta[name="color-scheme"]',
-  );
-  if (meta) {
-    meta.content = preference === "system" ? "light dark" : preference;
+  if (preference === "system") {
+    delete document.documentElement.dataset.colorScheme;
+  } else {
+    document.documentElement.dataset.colorScheme = preference;
   }
 }
 
