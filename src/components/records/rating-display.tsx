@@ -8,9 +8,14 @@ export function RatingDisplay({ rating }: RatingDisplayProps) {
   }
 
   return (
-    <span className="text-sm font-medium text-amber-600">
-      {"★".repeat(rating)}
-      <span className="text-zinc-300">{"★".repeat(5 - rating)}</span>
+    <span
+      className="text-sm font-medium text-amber-600"
+      aria-label={`${rating} / 5`}
+    >
+      <span aria-hidden="true">
+        {"★".repeat(rating)}
+        <span className="text-zinc-300">{"★".repeat(5 - rating)}</span>
+      </span>
     </span>
   );
 }

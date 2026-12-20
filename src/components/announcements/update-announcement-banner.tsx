@@ -1,5 +1,6 @@
 "use client";
 
+import { Megaphone, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useSyncExternalStore } from "react";
 import {
@@ -24,7 +25,7 @@ export function UpdateAnnouncementBanner({
   const isDismissed = useSyncExternalStore(
     subscribeDismissedAnnouncements,
     getSnapshot,
-    () => false,
+    () => true,
   );
 
   if (isDismissed) {
@@ -41,7 +42,7 @@ export function UpdateAnnouncementBanner({
       className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
     >
       <div className="flex items-start gap-3">
-        <MegaphoneIcon className="mt-0.5 shrink-0 text-amber-600" />
+        <Megaphone className="mt-0.5 h-[18px] w-[18px] shrink-0 text-amber-600" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <p className="font-medium">{announcement.title}</p>
           <p className="mt-1 leading-relaxed text-amber-900/90">
@@ -74,49 +75,9 @@ export function UpdateAnnouncementBanner({
           )}
           aria-label="お知らせを閉じる"
         >
-          <CloseIcon />
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
     </div>
-  );
-}
-
-function MegaphoneIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-      className={className}
-    >
-      <path
-        d="M4 10v4m0-4 9-4.5V18.5L4 14m9-9 5.5 2.25a2 2 0 0 1 0 3.5L13 9M4 10h2.5a2.5 2.5 0 0 1 0 5H4"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function CloseIcon() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 20 20"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="m5 5 10 10M15 5 5 15"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    </svg>
   );
 }

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { FIELD_LABEL_CLASS } from "./styles";
 
 type FieldProps = {
   htmlFor?: string;
@@ -11,7 +12,7 @@ type FieldProps = {
 export function Field({ htmlFor, label, children, hint, required }: FieldProps) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-medium text-zinc-700">
+      <label htmlFor={htmlFor} className={FIELD_LABEL_CLASS}>
         {label}
         {required ? (
           <span className="ml-1 text-xs font-normal text-zinc-400">必須</span>

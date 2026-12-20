@@ -1,7 +1,9 @@
+import { isAllowedProfileAvatarUrl } from "@/lib/profiles/delete-avatar-storage";
+
 const OG_AVATAR_SIZE = 120;
 const OG_AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 const OG_AVATAR_TIMEOUT_MS = 5_000;
-const PROFILE_IMAGES_PATH = "/storage/v1/object/public/profile-images/";
+const CONTROL_CHAR_EXCEPT_LF_PATTERN = /[\u0000-\u0009\u000b-\u001f\u007f]/g;
 
 /** Matches profile bio `maxLength` in profile-settings-form. */
 export const OG_BIO_MAX_LENGTH = 200;
@@ -14,17 +16,20 @@ export const OG_BIO_MAX_WIDTH_UNITS = 36;
 export const OG_ELLIPSIS = "……";
 
 export function sanitizeOgText(text: string): string {
-  return [...text]
-    .filter((char) => char.codePointAt(0) !== undefined)
-    .join("");
+  return text.replace(CONTROL_CHAR_EXCEPT_LF_PATTERN, "");
 }
 
 export function truncateOgText(text: string, max: number): string {
   const sanitized = sanitizeOgText(text);
-  if (sanitized.length <= max) {
+  const chars = Array.from(sanitized);
+  if (chars.length <= max) {
     return sanitized;
   }
-  return `${sanitized.slice(0, max - OG_ELLIPSIS.length)}${OG_ELLIPSIS}`;
+  const ellipsisLength = Array.from(OG_ELLIPSIS).length;
+  if (max <= ellipsisLength) {
+    return chars.slice(0, Math.max(0, max)).join("");
+  }
+  return `${chars.slice(0, max - ellipsisLength).join("")}${OG_ELLIPSIS}`;
 }
 
 function estimateCharWidthUnits(char: string): number {
@@ -45,27 +50,23 @@ function estimateCharWidthUnits(char: string): number {
 }
 
 export function estimateOgTextWidthUnits(text: string): number {
-  return [...text].reduce(
+  return Array.from(text).reduce(
     (sum, char) => sum + estimateCharWidthUnits(char),
     0,
   );
 }
 
-function findOgLineBreakIndex(text: string, maxUnits: number): number {
-  if (estimateOgTextWidthUnits(text) <= maxUnits) {
-    return text.length;
-  }
-
+function findOgLineBreakIndex(chars: string[], maxUnits: number): number {
   let units = 0;
-  for (let index = 0; index < text.length; index++) {
-    units += estimateCharWidthUnits(text[index]);
+  for (let index = 0; index < chars.length; index++) {
+    units += estimateCharWidthUnits(chars[index]);
     if (units <= maxUnits) {
       continue;
     }
 
     const minBreak = Math.max(1, Math.floor(index * 0.4));
     for (let breakAt = index; breakAt > minBreak; breakAt--) {
-      const char = text[breakAt - 1];
+      const char = chars[breakAt - 1];
       if (
         char === " " ||
         char === "・" ||
@@ -77,10 +78,10 @@ function findOgLineBreakIndex(text: string, maxUnits: number): number {
       }
     }
 
-    return index;
+    return Math.max(1, index);
   }
 
-  return text.length;
+  return chars.length;
 }
 
 const OG_BIO_LINE_PREFIX_PATTERN = /^([┆┊│┃|])\s*/u;
@@ -107,12 +108,13 @@ function truncateOgLineToWidthUnits(text: string, maxUnits: number): string {
     return text;
   }
 
+  const chars = Array.from(text);
   const ellipsisUnits = estimateOgTextWidthUnits(OG_ELLIPSIS);
   let units = 0;
   let cutIndex = 0;
 
-  for (let index = 0; index < text.length; index++) {
-    const charUnits = estimateCharWidthUnits(text[index]);
+  for (let index = 0; index < chars.length; index++) {
+    const charUnits = estimateCharWidthUnits(chars[index]);
     if (units + charUnits + ellipsisUnits > maxUnits) {
       break;
     }
@@ -120,7 +122,7 @@ function truncateOgLineToWidthUnits(text: string, maxUnits: number): string {
     cutIndex = index + 1;
   }
 
-  return `${text.slice(0, cutIndex)}${OG_ELLIPSIS}`;
+  return `${chars.slice(0, cutIndex).join("")}${OG_ELLIPSIS}`;
 }
 
 export function splitOgBioLines(text: string): string[] {
@@ -133,7 +135,7 @@ export function splitOgBioLines(text: string): string[] {
       continue;
     }
 
-    let remaining = paragraph;
+    let remaining = Array.from(paragraph);
     while (remaining.length > 0) {
       if (lines.length >= OG_BIO_MAX_LINES) {
         hasOverflow = true;
@@ -141,8 +143,8 @@ export function splitOgBioLines(text: string): string[] {
       }
 
       const breakAt = findOgLineBreakIndex(remaining, OG_BIO_MAX_WIDTH_UNITS);
-      lines.push(remaining.slice(0, breakAt).trimEnd());
-      remaining = remaining.slice(breakAt).trimStart();
+      lines.push(remaining.slice(0, breakAt).join("").trimEnd());
+      remaining = Array.from(remaining.slice(breakAt).join("").trimStart());
     }
 
     if (hasOverflow) {
@@ -168,26 +170,7 @@ export function isAllowedOgAvatarUrl(
   avatarUrl: string,
   supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL,
 ): boolean {
-  if (!supabaseUrl) {
-    return false;
-  }
-
-  try {
-    const avatar = new URL(avatarUrl);
-    const supabase = new URL(supabaseUrl);
-    const isSecureSupabaseOrigin =
-      supabase.protocol === "https:" ||
-      (supabase.protocol === "http:" &&
-        ["localhost", "127.0.0.1", "[::1]"].includes(supabase.hostname));
-    return (
-      isSecureSupabaseOrigin &&
-      avatar.protocol === supabase.protocol &&
-      avatar.origin === supabase.origin &&
-      avatar.pathname.startsWith(PROFILE_IMAGES_PATH)
-    );
-  } catch {
-    return false;
-  }
+  return isAllowedProfileAvatarUrl(avatarUrl, supabaseUrl);
 }
 
 export async function fetchOgAvatarDataUrl(

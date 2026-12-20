@@ -3,12 +3,12 @@ import { Suspense } from "react";
 import { AuthForm } from "@/components/auth/auth-form";
 
 export const metadata: Metadata = {
-  title: "新規登録 | Sakemem",
+  title: "新規登録",
 };
 
 export default function SignupPage() {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center bg-zinc-50 px-6 py-16">
+    <main className="flex flex-1 flex-col items-center justify-center bg-zinc-50 px-6 py-16">
       <Suspense
         fallback={
           <div
@@ -19,6 +19,6 @@ export default function SignupPage() {
       >
         <AuthForm mode="signup" />
       </Suspense>
-    </div>
+    </main>
   );
 }

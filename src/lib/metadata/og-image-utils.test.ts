@@ -23,6 +23,10 @@ describe("sanitizeOgText", () => {
   it("keeps supplementary-plane characters such as emoji", () => {
     expect(sanitizeOgText("乾杯🍶")).toBe("乾杯🍶");
   });
+
+  it("removes control characters except line feeds", () => {
+    expect(sanitizeOgText("乾杯\u0000\u0007\nメモ\u001f")).toBe("乾杯\nメモ");
+  });
 });
 
 describe("truncateOgText", () => {
@@ -41,9 +45,16 @@ describe("truncateOgText", () => {
 
   it("truncates emoji like other characters", () => {
     const text = `${"あ".repeat(OG_BIO_MAX_LENGTH - 1)}🍶`;
-    expect(truncateOgText(text, OG_BIO_MAX_LENGTH)).toBe(
+    expect(truncateOgText(text, OG_BIO_MAX_LENGTH)).toBe(text);
+    const over = `${"あ".repeat(OG_BIO_MAX_LENGTH)}🍶`;
+    expect(truncateOgText(over, OG_BIO_MAX_LENGTH)).toBe(
       `${"あ".repeat(OG_BIO_MAX_LENGTH - OG_ELLIPSIS.length)}${OG_ELLIPSIS}`,
     );
+  });
+
+  it("handles max lengths shorter than ellipsis without negative slices", () => {
+    expect(truncateOgText("あいうえお", 2)).toBe("あい");
+    expect(truncateOgText("あいうえお", 0)).toBe("");
   });
 });
 

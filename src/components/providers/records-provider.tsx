@@ -27,11 +27,11 @@ type RecordsContextValue = {
   status: RecordsStatus;
   records: SakememRecord[];
   error: string | null;
+  loadMoreError: string | null;
   loadRecords(options?: { force?: boolean }): Promise<SakememRecord[]>;
   loadMoreRecords(): Promise<SakememRecord[]>;
   hasMore: boolean;
   loadingMore: boolean;
-  replaceRecords(records: SakememRecord[]): void;
   upsertRecords(records: SakememRecord[]): void;
   removeRecords(ids: string[]): SakememRecord[];
 };
@@ -40,14 +40,17 @@ const RecordsContext = createContext<RecordsContextValue | null>(null);
 
 export function RecordsProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
+  const userId = user?.id;
   const [supabase] = useState(createClient);
   const [status, setStatus] = useState<RecordsStatus>("idle");
   const [records, setRecords] = useState<SakememRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const statusRef = useRef<RecordsStatus>("idle");
   const recordsRef = useRef<SakememRecord[]>([]);
+  const hasMoreRef = useRef(false);
   const nextCursorRef = useRef<RecordsCursor | null>(null);
   const loadPromiseRef = useRef<Promise<SakememRecord[]> | null>(null);
   const loadMorePromiseRef = useRef<Promise<SakememRecord[]> | null>(null);
@@ -65,7 +68,7 @@ export function RecordsProvider({ children }: { children: React.ReactNode }) {
 
   const loadRecords = useCallback(
     async ({ force = false }: { force?: boolean } = {}) => {
-      if (!user) {
+      if (!userId) {
         return [];
       }
 
@@ -79,6 +82,7 @@ export function RecordsProvider({ children }: { children: React.ReactNode }) {
       statusRef.current = "loading";
       setStatus("loading");
       setError(null);
+      setLoadMoreError(null);
       const requestGeneration = requestGenerationRef.current + 1;
       requestGenerationRef.current = requestGeneration;
 
@@ -88,6 +92,7 @@ export function RecordsProvider({ children }: { children: React.ReactNode }) {
             return recordsRef.current;
           }
           nextCursorRef.current = nextRecords.nextCursor;
+          hasMoreRef.current = nextRecords.hasMore;
           setHasMore(nextRecords.hasMore);
           commitRecords(nextRecords.records);
           return nextRecords.records;
@@ -113,11 +118,11 @@ export function RecordsProvider({ children }: { children: React.ReactNode }) {
       loadPromiseRef.current = request;
       return request;
     },
-    [commitRecords, supabase, user],
+    [commitRecords, supabase, userId],
   );
 
   const loadMoreRecords = useCallback(() => {
-    if (!user || !nextCursorRef.current || !hasMore) {
+    if (!userId || !nextCursorRef.current || !hasMoreRef.current) {
       return Promise.resolve(recordsRef.current);
     }
 
@@ -127,31 +132,38 @@ export function RecordsProvider({ children }: { children: React.ReactNode }) {
 
     const requestGeneration = requestGenerationRef.current;
     setLoadingMore(true);
+    setLoadMoreError(null);
     const request = fetchRecordsPage(supabase, { cursor: nextCursorRef.current })
       .then((nextPage) => {
         if (requestGenerationRef.current !== requestGeneration) {
           return recordsRef.current;
         }
         nextCursorRef.current = nextPage.nextCursor;
+        hasMoreRef.current = nextPage.hasMore;
         setHasMore(nextPage.hasMore);
         const merged = upsertCachedRecords(recordsRef.current, nextPage.records);
         commitRecords(merged);
         return merged;
       })
       .catch((cause: unknown) => {
+        if (requestGenerationRef.current !== requestGeneration) {
+          return recordsRef.current;
+        }
         const message =
           cause instanceof Error ? cause.message : "記録の取得に失敗しました。";
-        setError(message);
+        setLoadMoreError(message);
         throw cause;
       })
       .finally(() => {
-        loadMorePromiseRef.current = null;
-        setLoadingMore(false);
+        if (loadMorePromiseRef.current === request) {
+          loadMorePromiseRef.current = null;
+          setLoadingMore(false);
+        }
       });
 
     loadMorePromiseRef.current = request;
     return request;
-  }, [commitRecords, hasMore, supabase, user]);
+  }, [commitRecords, supabase, userId]);
 
   const upsertRecords = useCallback(
     (nextRecords: SakememRecord[]) => {
@@ -177,20 +189,20 @@ export function RecordsProvider({ children }: { children: React.ReactNode }) {
       status,
       records,
       error,
+      loadMoreError,
       loadRecords,
       loadMoreRecords,
       hasMore,
       loadingMore,
-      replaceRecords: commitRecords,
       upsertRecords,
       removeRecords,
     }),
     [
-      commitRecords,
       error,
       hasMore,
-      loadRecords,
+      loadMoreError,
       loadMoreRecords,
+      loadRecords,
       loadingMore,
       records,
       removeRecords,

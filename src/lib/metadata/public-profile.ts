@@ -1,10 +1,5 @@
 import type { PublicProfile } from "@/lib/profiles/types";
-import { siteName } from "./site";
-
-function truncate(text: string, max: number): string {
-  if (text.length <= max) return text;
-  return `${text.slice(0, max - 1)}…`;
-}
+import { siteName, truncateMetaText } from "./site";
 
 export function buildPublicProfileTitle(profile: Pick<PublicProfile, "display_name">): string {
   return `${profile.display_name} | ${siteName}`;
@@ -15,7 +10,7 @@ export function buildPublicProfileDescription(
   recordCount: number,
 ): string {
   if (profile.bio) {
-    return truncate(profile.bio, 120);
+    return truncateMetaText(profile.bio, 120);
   }
   return `@${profile.username} の公開晩酌記録（${recordCount}件）`;
 }

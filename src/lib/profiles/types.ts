@@ -9,7 +9,6 @@ export type Profile = {
 };
 
 export type PublicProfile = {
-  id: string;
   username: string;
   display_name: string;
   bio: string | null;

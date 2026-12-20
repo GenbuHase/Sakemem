@@ -6,8 +6,7 @@ import {
 } from "@/components/records/records-page-content";
 
 export const metadata: Metadata = {
-  title: "タイムライン | Sakemem",
-  robots: { index: false, follow: false },
+  title: "タイムライン",
 };
 
 export default function RecordsPage() {

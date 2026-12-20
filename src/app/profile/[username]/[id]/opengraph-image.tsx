@@ -10,7 +10,7 @@ import { truncateOgText } from "@/lib/metadata/og-image-utils";
 import { siteName } from "@/lib/metadata/site";
 import { getSharedRecordPageData } from "@/lib/sharing/public-data";
 
-export const runtime = "nodejs";
+export const alt = "Sakemem 共有記録";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -20,10 +20,7 @@ type Props = {
 
 export default async function Image({ params }: Props) {
   const { username, id } = await params;
-  const [{ record, pairRecords }, fonts] = await Promise.all([
-    getSharedRecordPageData(username, id),
-    loadOgFonts(),
-  ]);
+  const { record, pairRecords } = await getSharedRecordPageData(username, id);
 
   if (!record) {
     return new ImageResponse(
@@ -46,6 +43,8 @@ export default async function Image({ params }: Props) {
       { ...size },
     );
   }
+
+  const fonts = await loadOgFonts();
 
   let pairLabel = "";
   if (pairRecords.length > 0) {

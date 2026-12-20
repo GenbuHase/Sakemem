@@ -37,7 +37,7 @@ export function sharedRecordToSakememRecord(
     producer: record.producer,
     style: record.style,
     sub_info: record.sub_info,
-    place: record.place,
+    place: record.hide_place_when_shared ? null : record.place,
     rating: record.rating,
     flavor_metrics: record.flavor_metrics ?? {},
     comment: record.comment,

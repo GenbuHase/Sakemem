@@ -19,7 +19,7 @@ export function FormMessage({
 }: FormMessageProps) {
   return (
     <p
-      role="alert"
+      role={variant === "error" ? "alert" : "status"}
       className={cx(
         "rounded-lg px-3 py-2.5 text-sm leading-relaxed",
         VARIANT_CLASS[variant],

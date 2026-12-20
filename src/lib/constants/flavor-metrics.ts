@@ -1,4 +1,7 @@
-import { getFlavorMetricsForStyle } from "@/lib/constants/drink-styles";
+import {
+  hasDrinkStyles,
+  type DrinkCategoryWithStyles,
+} from "@/lib/constants/drink-styles";
 import type { RecordCategory } from "@/lib/types/record";
 
 export type FlavorMetricDef = {
@@ -61,18 +64,91 @@ export const FLAVOR_METRICS_BY_CATEGORY: Record<
   ],
 };
 
+const FLAVOR_METRICS_BY_STYLE: Partial<
+  Record<DrinkCategoryWithStyles, Record<string, FlavorMetricDef[]>>
+> = {
+  wine: {
+    red: [
+      { key: "body", label: "ボディ" },
+      { key: "tannin", label: "渋み" },
+      { key: "acidity", label: "酸味" },
+    ],
+    white: [
+      { key: "acidity", label: "酸味" },
+      { key: "aroma", label: "香り" },
+      { key: "sweetness", label: "甘口度" },
+    ],
+    rose: [
+      { key: "body", label: "ボディ" },
+      { key: "acidity", label: "酸味" },
+      { key: "aroma", label: "香り" },
+    ],
+    sparkling: [
+      { key: "acidity", label: "酸味" },
+      { key: "sweetness", label: "甘口度" },
+      { key: "aroma", label: "香り" },
+    ],
+    other: FLAVOR_METRICS_BY_CATEGORY.wine,
+  },
+  whiskey: {
+    scotch: [
+      { key: "aroma", label: "香り" },
+      { key: "smoky", label: "スモーキー" },
+      { key: "finish", label: "キレ" },
+    ],
+    bourbon: [
+      { key: "aroma", label: "香り" },
+      { key: "sweetness", label: "甘み" },
+      { key: "finish", label: "キレ" },
+    ],
+    irish: [
+      { key: "aroma", label: "香り" },
+      { key: "body", label: "ボディ" },
+      { key: "finish", label: "キレ" },
+    ],
+    japanese: [
+      { key: "aroma", label: "香り" },
+      { key: "body", label: "ボディ" },
+      { key: "finish", label: "キレ" },
+    ],
+    other: FLAVOR_METRICS_BY_CATEGORY.whiskey,
+  },
+};
+
+/** 種類別評価軸の表示用ラベル（FLAVOR_METRICS_BY_STYLE から導出、過去データの互換表示用） */
+export const STYLE_AWARE_FLAVOR_LABELS: Partial<
+  Record<DrinkCategoryWithStyles, Record<string, string>>
+> = Object.fromEntries(
+  Object.entries(FLAVOR_METRICS_BY_STYLE).map(([category, byStyle]) => {
+    const labels: Record<string, string> = {};
+    for (const defs of Object.values(byStyle ?? {})) {
+      for (const { key, label } of defs) {
+        if (!(key in labels)) {
+          labels[key] = label;
+        }
+      }
+    }
+    return [category, labels];
+  }),
+);
+
+export function getFlavorMetricsForStyle(
+  category: RecordCategory,
+  style: string | null | undefined,
+): FlavorMetricDef[] | null {
+  if (!hasDrinkStyles(category) || !style) {
+    return null;
+  }
+
+  return FLAVOR_METRICS_BY_STYLE[category]?.[style] ?? null;
+}
+
 export function getFlavorMetricDefs(
   category: RecordCategory,
   style?: string | null,
 ): FlavorMetricDef[] {
-  const styleMetrics = getFlavorMetricsForStyle(category, style);
-  if (styleMetrics) {
-    return styleMetrics;
-  }
-
-  if (category === "wine") {
-    return getFlavorMetricsForStyle(category, "other")!;
-  }
-
-  return FLAVOR_METRICS_BY_CATEGORY[category];
+  return (
+    getFlavorMetricsForStyle(category, style) ??
+    FLAVOR_METRICS_BY_CATEGORY[category]
+  );
 }

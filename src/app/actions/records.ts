@@ -3,33 +3,33 @@
 import { randomUUID } from "crypto";
 import { after } from "next/server";
 import { requireUser } from "@/lib/auth/require-user";
+import { isFoodCategory } from "@/lib/constants/categories";
 import { fetchProfileByUserId } from "@/lib/profiles/repository";
 import {
-  revalidatePublicProfile,
-  revalidatePublicRecord,
-} from "@/lib/routing/revalidate-public";
-import { isFoodCategory } from "@/lib/constants/categories";
-import {
+  isValidRecordDate,
+  parsePlace,
   parseRecordCategory,
   parseRecordWritePayload,
   parseString,
-  parsePlace,
 } from "@/lib/records/parse-form";
 import {
-  isOppositeRecordType,
-} from "@/lib/records/pairing";
-import {
-  clearOrphanedPair,
-  deleteRecordById,
+  deleteRecordWithPairCleanupRpc,
   fetchRecordById,
-  fetchRecordsByPairId,
   insertRecords,
-  mergePairIds,
-  setRecordsPairId,
+  linkRecordPairRpc,
+  unlinkRecordPairRpc,
   updateRecordById,
   type RecordInsert,
 } from "@/lib/records/repository";
+import {
+  revalidatePublicProfile,
+  revalidatePublicRecords,
+} from "@/lib/routing/revalidate-public";
+import type { AppSupabaseClient } from "@/lib/supabase/database.types";
 import type { SakememRecord } from "@/lib/types/record";
+import { isUuid } from "@/lib/utils/is-uuid";
+
+const MAX_PAIR_FOOD_COUNT = 20;
 
 export type RecordActionState = {
   error?: string;
@@ -38,28 +38,30 @@ export type RecordActionState = {
 };
 
 async function revalidateSharedRecords(
-  supabase: Awaited<ReturnType<typeof import("@/lib/supabase/server").createClient>>,
+  supabase: AppSupabaseClient,
   userId: string,
-  ...recordIds: string[]
+  recordIds: readonly string[],
 ): Promise<void> {
-  const profile = await fetchProfileByUserId(supabase, userId);
-  if (!profile) return;
+  try {
+    const profile = await fetchProfileByUserId(supabase, userId);
+    if (!profile) return;
 
-  recordIds.forEach((recordId) =>
-    revalidatePublicRecord(profile.username, recordId),
-  );
+    revalidatePublicRecords(profile.username, recordIds);
+  } catch (error) {
+    console.error("revalidateSharedRecords error:", error);
+  }
 }
 
 function scheduleSharedRecordsRevalidation(
-  supabase: Awaited<ReturnType<typeof import("@/lib/supabase/server").createClient>>,
+  supabase: AppSupabaseClient,
   userId: string,
-  ...recordIds: string[]
+  recordIds: readonly string[],
 ): void {
-  after(() => revalidateSharedRecords(supabase, userId, ...recordIds));
+  after(() => revalidateSharedRecords(supabase, userId, recordIds));
 }
 
 function schedulePublicProfileRevalidationIfNeeded(
-  supabase: Awaited<ReturnType<typeof import("@/lib/supabase/server").createClient>>,
+  supabase: AppSupabaseClient,
   userId: string,
   inserts: RecordInsert[],
 ): void {
@@ -69,15 +71,23 @@ function schedulePublicProfileRevalidationIfNeeded(
   if (!hasPublicRecord) return;
 
   after(async () => {
-    const profile = await fetchProfileByUserId(supabase, userId);
-    if (profile) {
-      revalidatePublicProfile(profile.username);
+    try {
+      const profile = await fetchProfileByUserId(supabase, userId);
+      if (profile) {
+        revalidatePublicProfile(profile.username);
+      }
+    } catch (error) {
+      console.error("revalidatePublicProfile error:", error);
     }
   });
 }
 
 function toErrorState(error: unknown, fallback: string): RecordActionState {
-  return { error: error instanceof Error ? error.message : fallback };
+  if (error instanceof Error && error.message) {
+    return { error: error.message };
+  }
+  console.error("Record action error:", error);
+  return { error: fallback };
 }
 
 export async function createRecords(
@@ -92,6 +102,9 @@ export async function createRecords(
 
   if (!date || !rawCategory || !name) {
     return { error: "日付、カテゴリ、名前は必須です。" };
+  }
+  if (!isValidRecordDate(date)) {
+    return { error: "日付の形式が不正です。" };
   }
 
   const category = parseRecordCategory(rawCategory);
@@ -120,8 +133,14 @@ export async function createRecords(
 
   if (includePairFood && pairId) {
     const pairFoodCount = Number(formData.get("pair_food_count") ?? 1);
-    if (!Number.isInteger(pairFoodCount) || pairFoodCount < 1) {
-      return { error: "おつまみの件数が不正です。" };
+    if (
+      !Number.isInteger(pairFoodCount) ||
+      pairFoodCount < 1 ||
+      pairFoodCount > MAX_PAIR_FOOD_COUNT
+    ) {
+      return {
+        error: `おつまみは1〜${MAX_PAIR_FOOD_COUNT}件で指定してください。`,
+      };
     }
 
     for (let index = 0; index < pairFoodCount; index += 1) {
@@ -169,6 +188,12 @@ export async function updateRecord(
   if (!id || !date || !rawCategory || !name) {
     return { error: "必須項目を入力してください。" };
   }
+  if (!isUuid(id)) {
+    return { error: "記録IDが不正です。" };
+  }
+  if (!isValidRecordDate(date)) {
+    return { error: "日付の形式が不正です。" };
+  }
 
   const category = parseRecordCategory(rawCategory);
   if (!category) {
@@ -176,6 +201,14 @@ export async function updateRecord(
   }
 
   try {
+    const existing = await fetchRecordById(supabase, id);
+    if (!existing) {
+      return { error: "記録が見つかりません。" };
+    }
+    if (isFoodCategory(existing.category) !== isFoodCategory(category)) {
+      return { error: "お酒とおつまみの種別は変更できません。" };
+    }
+
     const record = await updateRecordById(
       supabase,
       id,
@@ -186,7 +219,7 @@ export async function updateRecord(
         name,
       }),
     );
-    scheduleSharedRecordsRevalidation(supabase, user.id, id);
+    scheduleSharedRecordsRevalidation(supabase, user.id, [id]);
     return { records: [record] };
   } catch (error) {
     return toErrorState(error, "記録の更新に失敗しました。");
@@ -203,30 +236,17 @@ export async function unlinkRecordPair(
   if (!id) {
     return { error: "記録が指定されていません。" };
   }
+  if (!isUuid(id)) {
+    return { error: "記録IDが不正です。" };
+  }
 
   try {
-    const record = await fetchRecordById(supabase, id);
-    if (!record) {
-      return { error: "記録が見つかりません。" };
-    }
-    if (!record.pair_id) {
-      return { error: "この記録はペアリングされていません。" };
-    }
-
-    const previousPairId = record.pair_id;
-    const previousPartners = await fetchRecordsByPairId(supabase, previousPairId);
-    await setRecordsPairId(supabase, [id], null);
-    await clearOrphanedPair(supabase, previousPairId);
-    const remainingPartners = await fetchRecordsByPairId(supabase, previousPairId);
-    const records = [
-      { ...record, pair_id: null },
-      ...(remainingPartners.length > 0
-        ? remainingPartners
-        : previousPartners
-            .filter((partner) => partner.id !== id)
-            .map((partner) => ({ ...partner, pair_id: null }))),
-    ];
-    scheduleSharedRecordsRevalidation(supabase, user.id, id);
+    const records = await unlinkRecordPairRpc(supabase, id);
+    scheduleSharedRecordsRevalidation(
+      supabase,
+      user.id,
+      records.map((candidate) => candidate.id),
+    );
     return { records };
   } catch (error) {
     return toErrorState(error, "ペアの解除に失敗しました。");
@@ -247,41 +267,17 @@ export async function linkRecordPair(
   if (!partnerId) {
     return { error: "ペアにする記録を選択してください。" };
   }
+  if (!isUuid(id) || !isUuid(partnerId)) {
+    return { error: "記録IDが不正です。" };
+  }
 
   try {
-    const [record, partner] = await Promise.all([
-      fetchRecordById(supabase, id),
-      fetchRecordById(supabase, partnerId),
-    ]);
-
-    if (!record) {
-      return { error: "記録が見つかりません。" };
-    }
-    if (!partner) {
-      return { error: "ペアにする記録が見つかりません。" };
-    }
-    if (!isOppositeRecordType(record, partner)) {
-      return { error: "お酒とおつまみのみペアにできます。" };
-    }
-
-    if (
-      record.pair_id &&
-      partner.pair_id &&
-      record.pair_id !== partner.pair_id
-    ) {
-      await mergePairIds(supabase, partner.pair_id, record.pair_id);
-    } else {
-      const pairId = record.pair_id ?? partner.pair_id ?? randomUUID();
-      await setRecordsPairId(supabase, [record.id, partner.id], pairId);
-    }
-    const updatedRecord = await fetchRecordById(supabase, record.id);
-    const records =
-      updatedRecord?.pair_id
-        ? await fetchRecordsByPairId(supabase, updatedRecord.pair_id)
-        : [updatedRecord, partner].filter(
-            (candidate): candidate is SakememRecord => candidate !== null,
-          );
-    scheduleSharedRecordsRevalidation(supabase, user.id, id, partnerId);
+    const records = await linkRecordPairRpc(supabase, id, partnerId);
+    const affectedIds =
+      records.length > 0
+        ? records.map((candidate) => candidate.id)
+        : [id, partnerId];
+    scheduleSharedRecordsRevalidation(supabase, user.id, affectedIds);
     return { records };
   } catch (error) {
     return toErrorState(error, "ペアの設定に失敗しました。");
@@ -289,28 +285,22 @@ export async function linkRecordPair(
 }
 
 export async function deleteRecord(id: string): Promise<RecordActionState> {
+  if (!isUuid(id)) {
+    return { error: "記録IDが不正です。" };
+  }
+
+  const { supabase, user } = await requireUser();
+
   try {
-    const { supabase, user } = await requireUser();
-    const record = await fetchRecordById(supabase, id);
-    if (!record) {
-      return { error: "記録が見つかりません。" };
-    }
-
-    const pairRecords = record.pair_id
-      ? await fetchRecordsByPairId(supabase, record.pair_id)
-      : [];
-    await deleteRecordById(supabase, id);
-
-    if (record.pair_id) {
-      await clearOrphanedPair(supabase, record.pair_id);
-    }
-
-    scheduleSharedRecordsRevalidation(supabase, user.id, id);
-    const remainingPairRecords = pairRecords
-      .filter((candidate) => candidate.id !== id)
-      .map((candidate) =>
-        pairRecords.length <= 2 ? { ...candidate, pair_id: null } : candidate,
-      );
+    const remainingPairRecords = await deleteRecordWithPairCleanupRpc(
+      supabase,
+      id,
+    );
+    const affectedIds = [
+      id,
+      ...remainingPairRecords.map((candidate) => candidate.id),
+    ];
+    scheduleSharedRecordsRevalidation(supabase, user.id, affectedIds);
     return { records: remainingPairRecords, removedIds: [id] };
   } catch (error) {
     return toErrorState(error, "記録の削除に失敗しました。");

@@ -1,4 +1,3 @@
-import type { FlavorMetricDef } from "@/lib/constants/flavor-metrics";
 import { isFoodCategory } from "@/lib/constants/categories";
 import type { RecordCategory } from "@/lib/types/record";
 
@@ -69,85 +68,6 @@ export const DRINK_STYLES_BY_CATEGORY = {
 
 export type DrinkCategoryWithStyles = keyof typeof DRINK_STYLES_BY_CATEGORY;
 
-const FLAVOR_METRICS_BY_STYLE: Partial<
-  Record<DrinkCategoryWithStyles, Record<string, FlavorMetricDef[]>>
-> = {
-  wine: {
-    red: [
-      { key: "body", label: "ボディ" },
-      { key: "tannin", label: "渋み" },
-      { key: "acidity", label: "酸味" },
-    ],
-    white: [
-      { key: "acidity", label: "酸味" },
-      { key: "aroma", label: "香り" },
-      { key: "sweetness", label: "甘口度" },
-    ],
-    rose: [
-      { key: "body", label: "ボディ" },
-      { key: "acidity", label: "酸味" },
-      { key: "aroma", label: "香り" },
-    ],
-    sparkling: [
-      { key: "acidity", label: "酸味" },
-      { key: "sweetness", label: "甘口度" },
-      { key: "aroma", label: "香り" },
-    ],
-    other: [
-      { key: "body", label: "ボディ" },
-      { key: "acidity", label: "酸味" },
-      { key: "aroma", label: "香り" },
-    ],
-  },
-  whiskey: {
-    scotch: [
-      { key: "aroma", label: "香り" },
-      { key: "smoky", label: "スモーキー" },
-      { key: "finish", label: "キレ" },
-    ],
-    bourbon: [
-      { key: "aroma", label: "香り" },
-      { key: "sweetness", label: "甘み" },
-      { key: "finish", label: "キレ" },
-    ],
-    irish: [
-      { key: "aroma", label: "香り" },
-      { key: "body", label: "ボディ" },
-      { key: "finish", label: "キレ" },
-    ],
-    japanese: [
-      { key: "aroma", label: "香り" },
-      { key: "body", label: "ボディ" },
-      { key: "finish", label: "キレ" },
-    ],
-    other: [
-      { key: "aroma", label: "香り" },
-      { key: "smoky", label: "スモーキー" },
-      { key: "finish", label: "キレ" },
-    ],
-  },
-};
-
-/** 種類別評価軸の表示用ラベル（過去データの互換表示） */
-export const STYLE_AWARE_FLAVOR_LABELS: Partial<
-  Record<DrinkCategoryWithStyles, Record<string, string>>
-> = {
-  wine: {
-    body: "ボディ",
-    tannin: "渋み",
-    acidity: "酸味",
-    aroma: "香り",
-    sweetness: "甘口度",
-  },
-  whiskey: {
-    aroma: "香り",
-    smoky: "スモーキー",
-    finish: "キレ",
-    sweetness: "甘み",
-    body: "ボディ",
-  },
-};
-
 const SUB_INFO_PLACEHOLDERS: Partial<Record<DrinkCategoryWithStyles, string>> =
   {
     "japanese-sake": "生産地、精米歩合 など",
@@ -209,17 +129,6 @@ export function getDrinkStyleLabel(
     getDrinkStyleOptions(category).find((option) => option.key === style)
       ?.label ?? null
   );
-}
-
-export function getFlavorMetricsForStyle(
-  category: RecordCategory,
-  style: string | null | undefined,
-): FlavorMetricDef[] | null {
-  if (!hasDrinkStyles(category) || !style) {
-    return null;
-  }
-
-  return FLAVOR_METRICS_BY_STYLE[category]?.[style] ?? null;
 }
 
 export function getSubInfoPlaceholderForCategory(

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import {
@@ -91,9 +92,7 @@ export function ProfileSettingsForm({ mode, profile }: ProfileSettingsFormProps)
 
   return (
     <form action={formAction} onSubmit={handleSubmit} className="space-y-6">
-      {avatarUrl !== undefined ? (
-        <input type="hidden" name="avatar_url" value={avatarUrl ?? ""} />
-      ) : null}
+      <input type="hidden" name="avatar_url" value={avatarUrl ?? ""} />
 
       {mode === "edit" && profile ? (
         <ProfilePublicPreviewCard
@@ -126,7 +125,10 @@ export function ProfileSettingsForm({ mode, profile }: ProfileSettingsFormProps)
           <UsernameField
             defaultValue={profile?.username}
             originalUsername={liveUsername}
-            onUsernameChange={setDraftUsername}
+            onUsernameChange={(next) => {
+              setDraftUsername(next);
+              setConfirmUsernameChange(false);
+            }}
           />
           <TextArea
             id="bio"
@@ -185,12 +187,16 @@ export function ProfileSettingsForm({ mode, profile }: ProfileSettingsFormProps)
           {state.profileUrl ? (
             <>
               {" "}
-              <a
-                href={state.profileUrl}
+              <Link
+                href={
+                  state.username
+                    ? `/@${encodeURIComponent(state.username)}`
+                    : state.profileUrl
+                }
                 className="font-medium underline"
               >
                 公開プロフィールを見る
-              </a>
+              </Link>
             </>
           ) : null}
         </FormMessage>

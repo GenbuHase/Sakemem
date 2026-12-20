@@ -3,7 +3,7 @@ import { RecordForm } from "@/components/records/record-form";
 import { PageHeader } from "@/components/ui/page-header";
 
 export const metadata: Metadata = {
-  title: "記録する | Sakemem",
+  title: "記録する",
 };
 
 export default function NewRecordPage() {
