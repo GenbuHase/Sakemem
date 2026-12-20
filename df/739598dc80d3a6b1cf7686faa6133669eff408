@@ -1,0 +1,38 @@
+package.json
+  h_949a05ab995868 3,13-14,30
+.github/workflows/ci.yml
+  h_949a05ab995868 42-56
+.gitignore
+  h_949a05ab995868 15-18
+e2e/auth-and-guard.spec.ts
+  h_949a05ab995868 1-49
+e2e/public-pages.spec.ts
+  h_949a05ab995868 1-67
+e2e/theme-and-security.spec.ts
+  h_949a05ab995868 1-42
+eslint.config.mjs
+  h_949a05ab995868 15-16
+package-lock.json
+  h_949a05ab995868 3,9,23,1993-2008,7247-7275
+playwright.config.ts
+  h_949a05ab995868 1-37
+src/app/globals.css
+  h_949a05ab995868 6,10
+src/app/layout.tsx
+  h_949a05ab995868 43,50
+src/lib/theme/color-scheme.ts
+  h_949a05ab995868 27-30
+vitest.config.ts
+  h_949a05ab995868 7-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "df739598dc80d3a6b1cf7686faa6133669eff408",
+  "prompts": {},
+  "humans": {
+    "h_949a05ab995868": {
+      "author": "Genbu Hase <14960841+GenbuHase@users.noreply.github.com>"
+    }
+  }
+}
