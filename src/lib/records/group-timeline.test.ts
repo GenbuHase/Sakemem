@@ -85,6 +85,23 @@ describe("groupRecordsForTimeline", () => {
       ],
     });
   });
+
+  it("renders single entries when only one side of a pair is present", () => {
+    const entries = groupRecordsForTimeline([
+      makeRecord({
+        id: "drink-1",
+        category: "beer",
+        name: "エビス",
+        pair_id: "pair-1",
+      }),
+    ]);
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      kind: "single",
+      id: "drink-1",
+    });
+  });
 });
 
 describe("groupTimelineEntriesByDate", () => {

@@ -3,12 +3,30 @@
 import { useAuth } from "@/components/providers/auth-provider";
 import { LinkButton } from "@/components/ui/button";
 
+const FEATURES = [
+  {
+    title: "お酒とおつまみをペアで記録",
+    description:
+      "カテゴリに応じて味の評価軸が切り替わり、日本酒は「さけのわ」の銘柄データから候補を選べます。",
+  },
+  {
+    title: "振り返りと分析",
+    description:
+      "タイムラインをキーワード・カテゴリで絞り込み、お酒ごとの件数や平均評価を確認できます。",
+  },
+  {
+    title: "安心の公開範囲コントロール",
+    description:
+      "既定はすべて非公開。公開したい記録だけを選んで、場所を隠したままリンク共有できます。",
+  },
+];
+
 export function HomePageContent() {
   const { status } = useAuth();
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center px-4 py-20 sm:px-6 sm:py-24">
-      <main className="w-full max-w-md text-center">
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 py-16 sm:px-6 sm:py-24">
+      <section className="w-full max-w-md text-center">
         <p className="text-sm font-medium tracking-widest text-zinc-500 uppercase">
           Sakemem
         </p>
@@ -45,7 +63,26 @@ export function HomePageContent() {
             </>
           )}
         </div>
-      </main>
-    </div>
+      </section>
+
+      <section
+        aria-label="主な機能"
+        className="mt-16 grid w-full gap-4 sm:grid-cols-3"
+      >
+        {FEATURES.map((feature) => (
+          <div
+            key={feature.title}
+            className="rounded-xl border border-zinc-200 bg-white p-5"
+          >
+            <h2 className="text-sm font-semibold text-zinc-900">
+              {feature.title}
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-zinc-600">
+              {feature.description}
+            </p>
+          </div>
+        ))}
+      </section>
+    </main>
   );
 }

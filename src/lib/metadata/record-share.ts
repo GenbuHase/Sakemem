@@ -1,5 +1,5 @@
 import type { SharedRecord } from "@/lib/sharing/mask-record";
-import { getPairFoodNames } from "@/lib/sharing/build-share-text";
+import { getPairPartnerNames } from "@/lib/sharing/build-share-text";
 import type { SakememRecord } from "@/lib/types/record";
 import { siteName, truncateMetaText } from "./site";
 
@@ -10,7 +10,7 @@ export function buildRecordShareTitle(record: Pick<SakememRecord, "name" | "rati
 }
 
 export function buildRecordShareDescription(
-  record: Pick<SakememRecord, "producer" | "comment">,
+  record: Pick<SakememRecord, "id" | "category" | "producer" | "comment">,
   pairRecords: SakememRecord[] = [],
 ): string {
   const parts: string[] = [];
@@ -19,9 +19,9 @@ export function buildRecordShareDescription(
     parts.push(record.producer);
   }
 
-  const foodNames = getPairFoodNames(pairRecords);
-  if (foodNames.length > 0) {
-    parts.push(`合わせて: ${foodNames.join("、")}`);
+  const partnerNames = getPairPartnerNames(pairRecords, record);
+  if (partnerNames.length > 0) {
+    parts.push(`合わせて: ${partnerNames.join("、")}`);
   }
 
   if (record.comment) {
@@ -36,6 +36,8 @@ export function buildRecordShareMetadataInput(
   pairRecords: SakememRecord[] = [],
 ) {
   const sakemem = {
+    id: record.id,
+    category: record.category,
     name: record.name,
     rating: record.rating,
     producer: record.producer,

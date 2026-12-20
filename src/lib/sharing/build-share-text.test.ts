@@ -6,7 +6,11 @@ vi.mock("./build-share-url", () => ({
     `https://sakemem.example/@${username}/${recordId}`,
 }));
 
-import { buildShareText, getPairFoodNames } from "./build-share-text";
+import {
+  buildShareText,
+  getPairFoodNames,
+  getPairPartnerNames,
+} from "./build-share-text";
 
 function createRecord(overrides: Partial<SakememRecord>): SakememRecord {
   return {
@@ -31,14 +35,26 @@ function createRecord(overrides: Partial<SakememRecord>): SakememRecord {
 }
 
 describe("getPairFoodNames", () => {
-  it("returns only food names from pair records", () => {
+  it("returns only shareable food names from pair records", () => {
     const records = [
       createRecord({ id: "1", category: "beer", name: "IPA" }),
-      createRecord({ id: "2", category: "food", name: "枝豆" }),
-      createRecord({ id: "3", category: "food", name: "焼き鳥" }),
+      createRecord({ id: "2", category: "food", name: "枝豆", visibility: "public" }),
+      createRecord({ id: "3", category: "food", name: "秘密のつまみ", visibility: "private" }),
+      createRecord({ id: "4", category: "food", name: "焼き鳥", visibility: "unlisted" }),
     ];
 
     expect(getPairFoodNames(records)).toEqual(["枝豆", "焼き鳥"]);
+  });
+});
+
+describe("getPairPartnerNames", () => {
+  it("excludes private partners and self, and returns opposite kind", () => {
+    const drink = createRecord({ id: "drink-1", category: "japanese-sake", name: "獺祭" });
+    const publicFood = createRecord({ id: "food-1", category: "food", name: "焼き鳥", visibility: "public" });
+    const privateFood = createRecord({ id: "food-2", category: "food", name: "非公開おつまみ", visibility: "private" });
+
+    expect(getPairPartnerNames([drink, publicFood, privateFood], drink)).toEqual(["焼き鳥"]);
+    expect(getPairPartnerNames([drink, publicFood, privateFood], publicFood)).toEqual(["獺祭"]);
   });
 });
 
@@ -47,16 +63,32 @@ describe("buildShareText", () => {
     const text = buildShareText({
       record: createRecord({}),
       username: "genbu",
-      pairFoodNames: ["枝豆", "チーズ"],
+      pairPartnerNames: ["枝豆", "チーズ"],
     });
 
-    expect(text).toContain("新政 No.6");
-    expect(text).toContain("★5");
-    expect(text).toContain("新政酒造");
-    expect(text).toContain("枝豆、チーズ");
+    expect(text).toContain("今夜の一杯 🍶");
+    expect(text).toContain("新政 No.6（新政酒造） ★5");
+    expect(text).toContain("合わせて: 枝豆、チーズ");
     expect(text).toContain(
       "https://sakemem.example/@genbu/00000000-0000-0000-0000-000000000001",
     );
     expect(text).toContain("#Sakemem");
+  });
+
+  it("formats food record share text with spacing when rating is null", () => {
+    const text = buildShareText({
+      record: createRecord({
+        category: "food",
+        name: "枝豆",
+        producer: null,
+        rating: null,
+      }),
+      username: "genbu",
+      pairPartnerNames: ["獺祭"],
+    });
+
+    expect(text).toContain("今夜のおつまみ 🍽️");
+    expect(text).toContain("枝豆 評価なし");
+    expect(text).toContain("合わせて: 獺祭");
   });
 });

@@ -18,6 +18,7 @@ type AuthFormProps = {
 type AuthFormState = {
   error?: string;
   success?: string;
+  pendingEmail?: string;
 };
 
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
@@ -31,6 +32,8 @@ const MODE_CONFIG = {
     alternateHref: "/signup",
     alternateLabel: "アカウントをお持ちでない方はこちら",
     passwordAutoComplete: "current-password" as const,
+    passwordMinLength: 6,
+    passwordPlaceholder: "6文字以上",
   },
   signup: {
     title: "新規登録",
@@ -38,6 +41,8 @@ const MODE_CONFIG = {
     alternateHref: "/login",
     alternateLabel: "すでにアカウントをお持ちの方はこちら",
     passwordAutoComplete: "new-password" as const,
+    passwordMinLength: 8,
+    passwordPlaceholder: "8文字以上",
   },
 };
 
@@ -45,6 +50,7 @@ export function AuthForm({ mode }: AuthFormProps) {
   const [supabase] = useState(createClient);
   const [state, setState] = useState<AuthFormState | null>(null);
   const [pending, setPending] = useState(false);
+  const [resendPending, setResendPending] = useState(false);
   const { status } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -89,6 +95,11 @@ export function AuthForm({ mode }: AuthFormProps) {
         return;
       }
 
+      if (password.length < 8) {
+        setState({ error: "パスワードは8文字以上で入力してください。" });
+        return;
+      }
+
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -107,6 +118,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         setState({
           success:
             "確認メールを送信しました。メール内のリンクから登録を完了してください。",
+          pendingEmail: email,
         });
         return;
       }
@@ -121,6 +133,40 @@ export function AuthForm({ mode }: AuthFormProps) {
       });
     } finally {
       setPending(false);
+    }
+  }
+
+  async function handleResend() {
+    const email = state?.pendingEmail;
+    if (!email) return;
+
+    setResendPending(true);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+      if (error) {
+        setState((prev) => ({
+          ...prev,
+          error: "確認メールの再送に失敗しました。しばらく経ってから再度お試しください。",
+        }));
+        return;
+      }
+      setState({
+        success: "確認メールを再送しました。受信トレイをご確認ください。",
+        pendingEmail: email,
+      });
+    } catch {
+      setState((prev) => ({
+        ...prev,
+        error: "通信環境を確認のうえ、もう一度お試しください。",
+      }));
+    } finally {
+      setResendPending(false);
     }
   }
 
@@ -164,9 +210,20 @@ export function AuthForm({ mode }: AuthFormProps) {
             label="パスワード"
             autoComplete={config.passwordAutoComplete}
             required
-            minLength={6}
-            placeholder="6文字以上"
+            minLength={config.passwordMinLength}
+            placeholder={config.passwordPlaceholder}
           />
+
+          {mode === "login" ? (
+            <div className="text-right">
+              <Link
+                href="/forgot-password"
+                className="text-xs font-medium text-zinc-600 underline-offset-4 hover:text-zinc-900 hover:underline"
+              >
+                パスワードをお忘れですか？
+              </Link>
+            </div>
+          ) : null}
 
           {state?.error ?? queryError ? (
             <FormMessage variant="error">
@@ -175,12 +232,40 @@ export function AuthForm({ mode }: AuthFormProps) {
           ) : null}
 
           {state?.success ? (
-            <FormMessage variant="success">{state.success}</FormMessage>
+            <div className="space-y-2">
+              <FormMessage variant="success">{state.success}</FormMessage>
+              {state.pendingEmail ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  fullWidth
+                  disabled={resendPending}
+                  onClick={() => void handleResend()}
+                >
+                  {resendPending ? "再送中..." : "確認メールを再送する"}
+                </Button>
+              ) : null}
+            </div>
           ) : null}
 
           <Button type="submit" fullWidth disabled={pending}>
             {pending ? "処理中..." : config.submitLabel}
           </Button>
+
+          {mode === "signup" ? (
+            <p className="text-xs leading-relaxed text-zinc-500">
+              登録することで、
+              <Link href="/terms" className="underline underline-offset-2 hover:text-zinc-800">
+                利用規約
+              </Link>
+              および
+              <Link href="/privacy" className="underline underline-offset-2 hover:text-zinc-800">
+                プライバシーポリシー
+              </Link>
+              に同意したものとみなします。20歳未満の方の飲酒は法律で禁じられています。
+            </p>
+          ) : null}
         </form>
       </SectionCard>
 

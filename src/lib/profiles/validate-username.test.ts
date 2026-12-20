@@ -15,4 +15,11 @@ describe("validateUsernameFormat", () => {
     expect(validateUsernameFormat("user name")).not.toBeNull();
     expect(validateUsernameFormat("ユーザー")).not.toBeNull();
   });
+
+  it("rejects reserved usernames case-insensitively", () => {
+    expect(validateUsernameFormat("admin")).not.toBeNull();
+    expect(validateUsernameFormat("Official")).not.toBeNull();
+    expect(validateUsernameFormat("sakemem")).not.toBeNull();
+    expect(validateUsernameFormat("settings")).not.toBeNull();
+  });
 });

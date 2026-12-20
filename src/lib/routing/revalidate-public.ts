@@ -4,11 +4,12 @@ export function revalidatePublicProfile(
   username: string,
   oldUsername?: string,
 ): void {
-  revalidatePath(`/profile/${username}`, "layout");
+  // Next.js 16 仕様: 具象パスには type を付けずに再検証する
+  revalidatePath(`/profile/${username}`);
   revalidatePath(`/profile/${username}/opengraph-image`);
 
   if (oldUsername && oldUsername !== username) {
-    revalidatePath(`/profile/${oldUsername}`, "layout");
+    revalidatePath(`/profile/${oldUsername}`);
     revalidatePath(`/profile/${oldUsername}/opengraph-image`);
   }
 }

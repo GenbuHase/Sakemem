@@ -11,6 +11,7 @@ type SuggestionsState = {
   isOpen: boolean;
   isLoading: boolean;
   highlightedIndex: number;
+  error: string | null;
 };
 
 const INITIAL_STATE: SuggestionsState = {
@@ -18,6 +19,7 @@ const INITIAL_STATE: SuggestionsState = {
   isOpen: false,
   isLoading: false,
   highlightedIndex: -1,
+  error: null,
 };
 
 export type UseSakeSuggestionsResult = SuggestionsState & {
@@ -44,13 +46,16 @@ export function useSakeSuggestions(
 
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
-      setState((prev) => ({ ...prev, isLoading: true }));
+      setState((prev) => ({ ...prev, isLoading: true, error: null }));
 
       try {
         const response = await fetch(
           `/api/sakenowa/suggest?q=${encodeURIComponent(trimmed)}`,
           { signal: controller.signal },
         );
+        if (!response.ok) {
+          throw new Error("候補の取得に失敗しました。");
+        }
         const payload = (await response.json()) as {
           suggestions?: SakeSuggestion[];
         };
@@ -62,11 +67,15 @@ export function useSakeSuggestions(
             isOpen: next.length > 0,
             isLoading: false,
             highlightedIndex: -1,
+            error: null,
           });
         }
       } catch {
         if (!controller.signal.aborted) {
-          setState(INITIAL_STATE);
+          setState({
+            ...INITIAL_STATE,
+            error: "候補を取得できませんでした。そのまま手入力できます。",
+          });
         }
       }
     }, DEBOUNCE_MS);
@@ -100,6 +109,11 @@ export function useSakeSuggestions(
   const effectiveState = active ? state : INITIAL_STATE;
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    // IME 変換確定時の Enter 等を候補選択として誤処理しない
+    if (event.nativeEvent.isComposing) {
+      return;
+    }
+
     const { suggestions, isOpen, highlightedIndex } = effectiveState;
     if (!isOpen || suggestions.length === 0) {
       return;

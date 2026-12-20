@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import {
   updateRecord,
   type RecordActionState,
@@ -17,6 +17,7 @@ import {
   DRINK_CATEGORIES,
   isFoodCategory,
 } from "@/lib/constants/categories";
+import { RECORD_FIELD_MAX_LENGTHS } from "@/lib/records/parse-form";
 import type { RecordCategory, SakememRecord } from "@/lib/types/record";
 import { RecordCoreFields } from "./record-core-fields";
 
@@ -48,13 +49,22 @@ export function EditRecordForm({ record }: EditRecordFormProps) {
     initialState,
   );
 
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    // React 19 の form action による非制御フィールドの自動リセットを防ぐ
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(() => {
+      formAction(formData);
+    });
+  }
+
   const isFood = isFoodCategory(record.category);
   const categoryOptions = isFood
     ? (["food"] as const satisfies readonly RecordCategory[])
     : DRINK_CATEGORIES;
 
   return (
-    <form action={formAction} className="space-y-6">
+    <form onSubmit={handleSubmit} className="space-y-6">
       <input type="hidden" name="id" value={record.id} />
 
       <SectionCard title="基本情報">
@@ -71,6 +81,7 @@ export function EditRecordForm({ record }: EditRecordFormProps) {
             id="place"
             name="place"
             label="場所"
+            maxLength={RECORD_FIELD_MAX_LENGTHS.place}
             placeholder="居酒屋名、自宅 など"
             defaultValue={record.place ?? ""}
           />

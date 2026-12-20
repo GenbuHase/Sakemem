@@ -13,7 +13,9 @@ import {
   type RecordKindFilter,
 } from "@/lib/records/filter-records";
 import { groupRecordsForTimeline } from "@/lib/records/group-timeline";
-import { analyzeRecords } from "@/lib/records/analyze-records";
+import { analyzeRecords, type RecordAnalysis } from "@/lib/records/analyze-records";
+import { fetchOwnRecordStats } from "@/lib/records/repository";
+import { createClient } from "@/lib/supabase/client";
 import type { RecordCategory, SakememRecord } from "@/lib/types/record";
 
 type TimelineContainerProps = {
@@ -49,6 +51,8 @@ export function TimelineContainer({
   loadMoreError = null,
   onLoadMore,
 }: TimelineContainerProps) {
+  const [supabase] = useState(createClient);
+  const [serverStats, setServerStats] = useState<RecordAnalysis | null>(null);
   const [query, setQuery] = useState(initialFilters.query ?? "");
   const [kind, setKind] = useState<RecordKindFilter>(
     initialFilters.kind ?? "all",
@@ -120,6 +124,26 @@ export function TimelineContainer({
     window.history.replaceState(null, "", newUrl);
   }, [debouncedQuery, kind, category]);
 
+  // 51件以上ある場合はサーバー側 RPC から全期間の統計を取得する
+  useEffect(() => {
+    if (!hasMore) {
+      return;
+    }
+
+    let active = true;
+    void fetchOwnRecordStats(supabase)
+      .then((stats) => {
+        if (active && stats) {
+          setServerStats(stats);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, [allRecords.length, hasMore, supabase]);
+
   const activeFilters = useMemo<RecordFilters>(
     () => ({
       query: debouncedQuery,
@@ -138,6 +162,9 @@ export function TimelineContainer({
       isFiltered: hasActiveFilters(activeFilters),
     };
   }, [activeFilters, allRecords]);
+
+  const displayAnalysis = !isFiltered && hasMore && serverStats ? serverStats : analysis;
+  const isStatsPartial = hasMore && (isFiltered || !serverStats);
 
   const handleClear = () => {
     setQuery("");
@@ -158,12 +185,27 @@ export function TimelineContainer({
         onClear={handleClear}
       />
 
-      <RecordStats analysis={analysis} />
+      <RecordStats analysis={displayAnalysis} isPartial={isStatsPartial} />
 
       {hasMore ? (
-        <p className="text-sm text-zinc-500">
-          {allRecords.length}件を読み込み済みです。さらに記録を読み込めます。
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-zinc-500">
+          <p>
+            {isFiltered
+              ? `読み込み済みの${allRecords.length}件から検索しています。さらに過去記録を読み込むと検索対象が広がります。`
+              : `${allRecords.length}件を読み込み済みです。さらに記録を読み込めます。`}
+          </p>
+          {isFiltered && onLoadMore ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={onLoadMore}
+              disabled={loadingMore}
+            >
+              {loadingMore ? "読み込み中..." : "過去の記録も読み込む"}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
 
       {isFiltered ? (

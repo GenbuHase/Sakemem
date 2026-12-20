@@ -27,3 +27,19 @@ export function getCategoryLabel(category: RecordCategory): string {
 export function isFoodCategory(category: RecordCategory): boolean {
   return category === "food";
 }
+
+export function getProducerLabel(category: RecordCategory): string {
+  switch (category) {
+    case "japanese-sake":
+    case "shochu":
+      return "蔵元";
+    case "beer":
+      return "ブルワリー";
+    case "wine":
+      return "ワイナリー";
+    case "whiskey":
+      return "蒸留所";
+    default:
+      return "メーカー";
+  }
+}

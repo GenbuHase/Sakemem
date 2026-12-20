@@ -11,10 +11,12 @@ import {
   parseRecordCategory,
   parseRecordWritePayload,
   parseString,
+  validateRecordPayloadLengths,
 } from "@/lib/records/parse-form";
 import {
   deleteRecordWithPairCleanupRpc,
   fetchRecordById,
+  fetchRecordsByPairId,
   insertRecords,
   linkRecordPairRpc,
   unlinkRecordPairRpc,
@@ -117,17 +119,23 @@ export async function createRecords(
   const pairId = includePairFood ? randomUUID() : null;
   const place = parsePlace(formData);
 
+  const mainPayload = parseRecordWritePayload(formData, {
+    prefix: "record",
+    date,
+    category,
+    name,
+    place,
+  });
+  const mainLengthError = validateRecordPayloadLengths(mainPayload);
+  if (mainLengthError) {
+    return { error: mainLengthError };
+  }
+
   const inserts: RecordInsert[] = [
     {
       user_id: user.id,
       pair_id: pairId,
-      ...parseRecordWritePayload(formData, {
-        prefix: "record",
-        date,
-        category,
-        name,
-        place,
-      }),
+      ...mainPayload,
     },
   ];
 
@@ -151,16 +159,25 @@ export async function createRecords(
         return { error: `おつまみ ${index + 1} の名前を入力してください。` };
       }
 
+      const pairPayload = parseRecordWritePayload(formData, {
+        prefix,
+        date,
+        category: "food",
+        name: pairName,
+        place,
+      });
+      const pairLengthError = validateRecordPayloadLengths(
+        pairPayload,
+        `おつまみ ${index + 1}`,
+      );
+      if (pairLengthError) {
+        return { error: pairLengthError };
+      }
+
       inserts.push({
         user_id: user.id,
         pair_id: pairId,
-        ...parseRecordWritePayload(formData, {
-          prefix,
-          date,
-          category: "food",
-          name: pairName,
-          place,
-        }),
+        ...pairPayload,
       });
     }
   }
@@ -209,17 +226,27 @@ export async function updateRecord(
       return { error: "お酒とおつまみの種別は変更できません。" };
     }
 
-    const record = await updateRecordById(
-      supabase,
+    const payload = parseRecordWritePayload(formData, {
+      prefix: "record",
+      date,
+      category,
+      name,
+    });
+    const lengthError = validateRecordPayloadLengths(payload);
+    if (lengthError) {
+      return { error: lengthError };
+    }
+
+    const record = await updateRecordById(supabase, id, payload);
+    const pairMemberIds = record.pair_id
+      ? await fetchRecordsByPairId(supabase, record.pair_id)
+          .then((members) => members.map((member) => member.id))
+          .catch(() => [])
+      : [];
+    scheduleSharedRecordsRevalidation(supabase, user.id, [
       id,
-      parseRecordWritePayload(formData, {
-        prefix: "record",
-        date,
-        category,
-        name,
-      }),
-    );
-    scheduleSharedRecordsRevalidation(supabase, user.id, [id]);
+      ...pairMemberIds,
+    ]);
     return { records: [record] };
   } catch (error) {
     return toErrorState(error, "記録の更新に失敗しました。");

@@ -1,4 +1,5 @@
 import { Header } from "@/components/header";
+import { SiteFooter } from "@/components/layout/site-footer";
 
 export default function SiteLayout({
   children,
@@ -9,6 +10,7 @@ export default function SiteLayout({
     <>
       <Header />
       {children}
+      <SiteFooter />
     </>
   );
 }

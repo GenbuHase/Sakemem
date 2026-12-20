@@ -8,14 +8,14 @@ export const metadata: Metadata = {
 
 export default function ChangelogPage() {
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6 sm:py-10">
+    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
       <PageHeader
-        backHref="/records"
-        backLabel="タイムラインに戻る"
+        backHref="/"
+        backLabel="トップに戻る"
         title="更新情報"
         description="Sakemem の機能追加や改善のお知らせです。"
       />
       <ChangelogList />
-    </div>
+    </main>
   );
 }

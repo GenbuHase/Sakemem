@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { GoogleAnalytics } from "@next/third-parties/google";
 import { Geist, Geist_Mono } from "next/font/google";
 import { GaNoticeBanner } from "@/components/analytics/ga-notice-banner";
+import { GaScript } from "@/components/analytics/ga-script";
 import { AuthProvider } from "@/components/providers/auth-provider";
 import { SerwistProvider } from "@/components/serwist-provider";
 import { defaultDescription, getMetadataBase, siteName } from "@/lib/metadata/site";
@@ -59,9 +59,9 @@ export default function RootLayout({
         <SerwistProvider swUrl="/serwist/sw.js">
           <AuthProvider>{children}</AuthProvider>
           <GaNoticeBanner enabled={Boolean(gaId)} />
+          {gaId ? <GaScript gaId={gaId} /> : null}
         </SerwistProvider>
       </body>
-      {gaId ? <GoogleAnalytics gaId={gaId} /> : null}
     </html>
   );
 }

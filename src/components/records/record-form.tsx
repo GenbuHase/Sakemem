@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import {
   createRecords,
   type RecordActionState,
@@ -16,12 +16,14 @@ import {
   CATEGORY_LABELS,
   isFoodCategory,
 } from "@/lib/constants/categories";
+import { RECORD_FIELD_MAX_LENGTHS } from "@/lib/records/parse-form";
 import { RECORD_CATEGORIES, type RecordCategory } from "@/lib/types/record";
 import { getTodayDateString } from "@/lib/utils/date";
 import { PairFoodFields } from "./pair-food-fields";
 import { RecordCoreFields } from "./record-core-fields";
 
 const initialState: RecordActionState | null = null;
+const MAX_PAIR_FOOD_COUNT = 20;
 
 export function RecordForm() {
   const { status, loadRecords, upsertRecords } = useRecords();
@@ -29,7 +31,8 @@ export function RecordForm() {
   const [date, setDate] = useState("");
   const [category, setCategory] = useState<RecordCategory>("japanese-sake");
   const [includePairFood, setIncludePairFood] = useState(false);
-  const [pairFoodCount, setPairFoodCount] = useState(1);
+  const nextPairKeyRef = useRef(2);
+  const [pairFoodKeys, setPairFoodKeys] = useState<number[]>([1]);
 
   // SSR（UTC）とブラウザ（JST 等）の差異による Hydration Mismatch を避けるためマウント後に設定
   useEffect(() => {
@@ -59,10 +62,36 @@ export function RecordForm() {
     initialState,
   );
 
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    // React 19 の form action による非制御フィールドの自動リセットを防ぐ
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(() => {
+      formAction(formData);
+    });
+  }
+
+  function handleAddPairFood() {
+    setPairFoodKeys((current) => {
+      if (current.length >= MAX_PAIR_FOOD_COUNT) {
+        return current;
+      }
+      const nextKey = nextPairKeyRef.current;
+      nextPairKeyRef.current += 1;
+      return [...current, nextKey];
+    });
+  }
+
+  function handleRemovePairFood(targetKey: number) {
+    setPairFoodKeys((current) =>
+      current.length > 1 ? current.filter((key) => key !== targetKey) : current,
+    );
+  }
+
   const isFood = isFoodCategory(category);
 
   return (
-    <form action={formAction} className="space-y-6">
+    <form onSubmit={handleSubmit} className="space-y-6">
       <SectionCard title="基本情報">
         <div className="space-y-4">
           <TextInput
@@ -78,6 +107,7 @@ export function RecordForm() {
             id="place"
             name="place"
             label="場所"
+            maxLength={RECORD_FIELD_MAX_LENGTHS.place}
             placeholder="居酒屋名、自宅 など"
           />
         </div>
@@ -118,10 +148,10 @@ export function RecordForm() {
           {!isFood ? (
             <PairFoodSection
               includePairFood={includePairFood}
-              pairFoodCount={pairFoodCount}
+              pairFoodKeys={pairFoodKeys}
               onTogglePair={setIncludePairFood}
-              onIncrementCount={() => setPairFoodCount((count) => count + 1)}
-              onDecrementCount={() => setPairFoodCount((count) => count - 1)}
+              onAddPairFood={handleAddPairFood}
+              onRemovePairFood={handleRemovePairFood}
             />
           ) : null}
         </div>
@@ -144,19 +174,21 @@ export function RecordForm() {
 
 type PairFoodSectionProps = {
   includePairFood: boolean;
-  pairFoodCount: number;
+  pairFoodKeys: number[];
   onTogglePair(checked: boolean): void;
-  onIncrementCount(): void;
-  onDecrementCount(): void;
+  onAddPairFood(): void;
+  onRemovePairFood(key: number): void;
 };
 
 function PairFoodSection({
   includePairFood,
-  pairFoodCount,
+  pairFoodKeys,
   onTogglePair,
-  onIncrementCount,
-  onDecrementCount,
+  onAddPairFood,
+  onRemovePairFood,
 }: PairFoodSectionProps) {
+  const canAddMore = pairFoodKeys.length < MAX_PAIR_FOOD_COUNT;
+
   return (
     <div className="border-t border-zinc-100 pt-4">
       <label className="flex cursor-pointer items-start gap-3 rounded-lg p-2 transition hover:bg-zinc-50">
@@ -179,23 +211,35 @@ function PairFoodSection({
 
       {includePairFood ? (
         <div className="mt-3 space-y-3 rounded-lg border border-zinc-200 bg-zinc-50 p-4">
-          <input type="hidden" name="pair_food_count" value={pairFoodCount} />
+          <input
+            type="hidden"
+            name="pair_food_count"
+            value={pairFoodKeys.length}
+          />
           <div className="space-y-3">
-            {Array.from({ length: pairFoodCount }, (_, index) => (
+            {pairFoodKeys.map((itemKey, index) => (
               <PairFoodFields
-                key={index}
+                key={itemKey}
                 index={index}
                 required={index === 0}
                 onRemove={
-                  pairFoodCount > 1 && index === pairFoodCount - 1
-                    ? onDecrementCount
+                  pairFoodKeys.length > 1
+                    ? () => onRemovePairFood(itemKey)
                     : undefined
                 }
               />
             ))}
           </div>
-          <Button type="button" variant="ghost" size="sm" onClick={onIncrementCount}>
-            + おつまみを追加
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onAddPairFood}
+            disabled={!canAddMore}
+          >
+            {canAddMore
+              ? "+ おつまみを追加"
+              : `おつまみは最大${MAX_PAIR_FOOD_COUNT}件です`}
           </Button>
         </div>
       ) : null}

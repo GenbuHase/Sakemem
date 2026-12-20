@@ -1,26 +1,27 @@
 "use client";
 
+import Link from "next/link";
 import { useSyncExternalStore } from "react";
-import {
-  dismissGaNotice,
-  isGaNoticeDismissed,
-  subscribeGaNotice,
-} from "@/lib/analytics/ga-notice-storage";
 import { Button } from "@/components/ui/button";
 import { cx } from "@/components/ui/styles";
+import {
+  getGaConsentStatus,
+  setGaConsentStatus,
+  subscribeGaNotice,
+} from "@/lib/analytics/ga-notice-storage";
 
 type GaNoticeBannerProps = {
   enabled: boolean;
 };
 
 export function GaNoticeBanner({ enabled }: GaNoticeBannerProps) {
-  const isDismissed = useSyncExternalStore(
+  const consent = useSyncExternalStore(
     subscribeGaNotice,
-    isGaNoticeDismissed,
-    () => true,
+    getGaConsentStatus,
+    () => "denied" as const,
   );
 
-  if (!enabled || isDismissed) {
+  if (!enabled || consent !== "unset") {
     return null;
   }
 
@@ -34,7 +35,7 @@ export function GaNoticeBanner({ enabled }: GaNoticeBannerProps) {
     >
       <div className="mx-auto flex max-w-3xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <p className="text-sm leading-relaxed text-zinc-700">
-          本サイトでは、利用状況の把握とサービス改善のため{" "}
+          利用状況の把握とサービス改善のため{" "}
           <a
             href="https://policies.google.com/privacy"
             target="_blank"
@@ -43,17 +44,32 @@ export function GaNoticeBanner({ enabled }: GaNoticeBannerProps) {
           >
             Google Analytics
           </a>{" "}
-          を使用しています。
+          の使用にご同意いただけますか？詳細は
+          <Link
+            href="/privacy"
+            className="font-medium text-zinc-900 underline-offset-2 hover:underline"
+          >
+            プライバシーポリシー
+          </Link>
+          をご確認ください。
         </p>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="shrink-0 self-end sm:self-auto"
-          onClick={dismissGaNotice}
-        >
-          閉じる
-        </Button>
+        <div className="flex shrink-0 items-center justify-end gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setGaConsentStatus("denied")}
+          >
+            拒否する
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setGaConsentStatus("granted")}
+          >
+            同意する
+          </Button>
+        </div>
       </div>
     </div>
   );

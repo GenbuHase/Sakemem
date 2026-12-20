@@ -3,15 +3,21 @@ import { SectionCard } from "@/components/ui/section-card";
 
 type RecordStatsProps = {
   analysis: RecordAnalysis;
+  isPartial?: boolean;
 };
 
-export function RecordStats({ analysis }: RecordStatsProps) {
+export function RecordStats({ analysis, isPartial = false }: RecordStatsProps) {
   if (analysis.total === 0) {
     return null;
   }
 
   return (
-    <SectionCard title="分析">
+    <SectionCard
+      title="分析"
+      description={
+        isPartial ? "読み込み済みの記録を集計しています。" : undefined
+      }
+    >
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatItem label="記録数" value={analysis.total} />
         <StatItem label="お酒" value={analysis.drinkCount} />

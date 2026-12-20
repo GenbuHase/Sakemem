@@ -1,5 +1,5 @@
 import { Building2, Info, MapPin, Tag } from "lucide-react";
-import { isFoodCategory } from "@/lib/constants/categories";
+import { getProducerLabel, isFoodCategory } from "@/lib/constants/categories";
 import { getDrinkStyleLabel } from "@/lib/constants/drink-styles";
 import type { SakememRecord } from "@/lib/types/record";
 import { cx } from "@/components/ui/styles";
@@ -17,7 +17,7 @@ export function RecordMetadata({ record, className }: RecordMetadataProps) {
 
   const rows = [
     producer
-      ? { icon: Building2, label: "蔵元", value: producer }
+      ? { icon: Building2, label: getProducerLabel(record.category), value: producer }
       : null,
     styleLabel ? { icon: Tag, label: "種類", value: styleLabel } : null,
     record.sub_info

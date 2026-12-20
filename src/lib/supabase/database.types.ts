@@ -128,6 +128,24 @@ export type Database = {
         };
         Returns: SakememRecord[];
       };
+      get_own_record_stats: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          total: number;
+          drinkCount: number;
+          foodCount: number;
+          pairedSessionCount: number;
+          categoryStats: {
+            category: RecordCategory;
+            count: number;
+            avgRating: number | null;
+          }[];
+        };
+      };
+      delete_own_account: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
     };
     Enums: {
       [_ in never]: never;

@@ -1,32 +1,58 @@
-const STORAGE_KEY = "sakemem:ga-notice-dismissed";
+export type GaConsentStatus = "granted" | "denied" | "unset";
+
+const STORAGE_KEY = "sakemem:ga-consent";
+const LEGACY_STORAGE_KEY = "sakemem:ga-notice-dismissed";
 const CHANGE_EVENT = "sakemem:ga-notice-changed";
 
-export function isGaNoticeDismissed(): boolean {
+export function getGaConsentStatus(): GaConsentStatus {
   if (typeof window === "undefined") {
-    return false;
+    return "unset";
   }
 
   try {
-    return localStorage.getItem(STORAGE_KEY) === "1";
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored === "granted" || stored === "denied") {
+      return stored;
+    }
+    // 旧バージョンの「閉じる」済みユーザーには再確認を促すため unset とみなす
+    if (localStorage.getItem(LEGACY_STORAGE_KEY) === "1") {
+      return "unset";
+    }
+    return "unset";
   } catch {
-    return false;
+    return "unset";
   }
 }
 
-export function dismissGaNotice(): void {
+export function setGaConsentStatus(status: "granted" | "denied"): void {
   try {
-    localStorage.setItem(STORAGE_KEY, "1");
+    localStorage.setItem(STORAGE_KEY, status);
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
   } catch {
     // プライベートブラウズや容量超過時は保存をスキップする
   }
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
+export function isGaNoticeDismissed(): boolean {
+  return getGaConsentStatus() !== "unset";
+}
+
+export function dismissGaNotice(): void {
+  setGaConsentStatus("denied");
+}
+
 export function subscribeGaNotice(
   onStoreChange: () => void,
 ): () => void {
   const handleStorage = (event: StorageEvent) => {
-    if (event.key !== null && event.key !== STORAGE_KEY) return;
+    if (
+      event.key !== null &&
+      event.key !== STORAGE_KEY &&
+      event.key !== LEGACY_STORAGE_KEY
+    ) {
+      return;
+    }
     onStoreChange();
   };
 

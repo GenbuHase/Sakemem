@@ -1,3 +1,4 @@
+import { getCategoryLabel } from "@/lib/constants/categories";
 import type { AppSupabaseClient } from "@/lib/supabase/database.types";
 import type {
   FlavorMetrics,
@@ -5,6 +6,7 @@ import type {
   RecordVisibility,
   SakememRecord,
 } from "@/lib/types/record";
+import type { RecordAnalysis } from "./analyze-records";
 import { compareRecordsDesc } from "./client-cache";
 
 export type RecordWritePayload = {
@@ -289,4 +291,30 @@ export async function deleteRecordWithPairCleanupRpc(
   }
 
   return data ?? [];
+}
+
+/**
+ * 全期間の統計を RPC で取得する。
+ * マイグレーション未適用などで RPC が呼べない場合は null を返し、呼び出し側でフォールバックする。
+ */
+export async function fetchOwnRecordStats(
+  supabase: AppSupabaseClient,
+): Promise<RecordAnalysis | null> {
+  const { data, error } = await supabase.rpc("get_own_record_stats");
+  if (error || !data) {
+    return null;
+  }
+
+  return {
+    total: Number(data.total ?? 0),
+    drinkCount: Number(data.drinkCount ?? 0),
+    foodCount: Number(data.foodCount ?? 0),
+    pairedSessionCount: Number(data.pairedSessionCount ?? 0),
+    categoryStats: (data.categoryStats ?? []).map((item) => ({
+      category: item.category,
+      label: getCategoryLabel(item.category),
+      count: Number(item.count ?? 0),
+      avgRating: item.avgRating === null ? null : Number(item.avgRating),
+    })),
+  };
 }

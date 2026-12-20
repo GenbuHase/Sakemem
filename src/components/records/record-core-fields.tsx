@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { Select, TextArea } from "@/components/ui/inputs";
-import { isFoodCategory } from "@/lib/constants/categories";
+import { getProducerLabel, isFoodCategory } from "@/lib/constants/categories";
 import {
   getDrinkStyleOptions,
   getSubInfoPlaceholderForCategory,
   hasDrinkStyles,
 } from "@/lib/constants/drink-styles";
+import { RECORD_FIELD_MAX_LENGTHS } from "@/lib/records/parse-form";
 import type { FlavorMetrics, RecordCategory } from "@/lib/types/record";
 import { DrinkIdentityFields } from "./drink-identity-fields";
 import { FlavorMetricsInput } from "./flavor-metrics-input";
@@ -108,7 +109,7 @@ export function RecordCoreFields({
         subInfoId={subInfoField}
         nameLabel={nameLabel}
         namePlaceholder={namePlaceholder}
-        producerLabel={producerLabel}
+        producerLabel={producerLabel ?? getProducerLabel(category)}
         producerPlaceholder={producerPlaceholder}
         subInfoLabel={showStyleSelect ? "補助情報" : subInfoLabel}
         subInfoPlaceholder={resolvedSubInfoPlaceholder}
@@ -135,6 +136,7 @@ export function RecordCoreFields({
         id={commentField}
         name={commentField}
         label={commentLabel}
+        maxLength={RECORD_FIELD_MAX_LENGTHS.comment}
         defaultValue={defaultComment}
         placeholder={commentPlaceholder}
       />

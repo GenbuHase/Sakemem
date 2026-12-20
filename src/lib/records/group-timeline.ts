@@ -41,6 +41,13 @@ export function groupRecordsForTimeline(
   for (const [pairId, group] of paired) {
     const drinks = group.filter((record) => !isFoodCategory(record.category));
     const foods = group.filter((record) => isFoodCategory(record.category));
+
+    // フィルタや非公開設定で片側のみ残った場合は、壊れたペア枠にせず単体カードとして扱う
+    if (drinks.length === 0 || foods.length === 0) {
+      singles.push(...group);
+      continue;
+    }
+
     const latest = group.reduce((current, record) =>
       compareRecordsDesc(record, current) < 0 ? record : current,
     );

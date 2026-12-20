@@ -27,6 +27,7 @@ export function UsernameField({
   const messageId = useId();
   const [supabase] = useState(createClient);
   const [value, setValue] = useState(defaultValue);
+  const [touched, setTouched] = useState(Boolean(defaultValue));
   const [debouncedValue, setDebouncedValue] = useState(defaultValue);
   const [checkResult, setCheckResult] = useState<AvailabilityCheckResult | null>(
     null,
@@ -39,7 +40,8 @@ export function UsernameField({
 
   const trimmed = value.trim();
   const debouncedTrimmed = debouncedValue.trim();
-  const formatError = validateUsernameFormat(trimmed);
+  const rawFormatError = validateUsernameFormat(trimmed);
+  const formatError = !touched && !trimmed ? null : rawFormatError;
   const isUnchanged = Boolean(originalUsername) && trimmed === originalUsername;
   const shouldCheck = Boolean(
     !formatError &&
@@ -109,9 +111,11 @@ export function UsernameField({
         required
         value={value}
         onChange={(event) => {
+          setTouched(true);
           setValue(event.target.value);
           onUsernameChange?.(event.target.value);
         }}
+        onBlur={() => setTouched(true)}
         autoComplete="username"
         aria-describedby={displayedMessage ? messageId : undefined}
         aria-invalid={isError}

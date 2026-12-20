@@ -126,6 +126,9 @@ export function HeaderNav({
       </div>
 
       <div className="flex items-center gap-1.5 sm:hidden">
+        <LinkButton href="/records/new" size="sm" className="whitespace-nowrap">
+          記録する
+        </LinkButton>
         {userProfile ? (
           <HeaderUserMenu
             displayName={userProfile.displayName}
@@ -146,22 +149,18 @@ export function HeaderNav({
             タイムライン
           </MobileNavLink>
           {!userProfile ? (
-            <MobileNavLink href="/settings/profile" onNavigate={closeMenu}>
-              プロフィール設定
-            </MobileNavLink>
+            <>
+              <MobileNavLink href="/settings/profile" onNavigate={closeMenu}>
+                プロフィール設定
+              </MobileNavLink>
+              <MobileNavLink href="/settings/account" onNavigate={closeMenu}>
+                アカウント設定
+              </MobileNavLink>
+            </>
           ) : null}
           <MobileNavLink href="/changelog" onNavigate={closeMenu}>
             更新情報
           </MobileNavLink>
-          <LinkButton
-            href="/records/new"
-            size="sm"
-            fullWidth
-            className="whitespace-nowrap"
-            onClick={closeMenu}
-          >
-            記録する
-          </LinkButton>
           {!userProfile ? (
             <Button
               type="button"

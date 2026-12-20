@@ -1,6 +1,5 @@
 import { ImageResponse } from "next/og";
 import { getCategoryLabel } from "@/lib/constants/categories";
-import { isFoodCategory } from "@/lib/constants/categories";
 import {
   buildOgImageOptions,
   loadOgFonts,
@@ -8,6 +7,7 @@ import {
 } from "@/lib/metadata/og-fonts";
 import { truncateOgText } from "@/lib/metadata/og-image-utils";
 import { siteName } from "@/lib/metadata/site";
+import { getPairPartnerNames } from "@/lib/sharing/build-share-text";
 import { getSharedRecordPageData } from "@/lib/sharing/public-data";
 
 export const alt = "Sakemem 共有記録";
@@ -23,35 +23,15 @@ export default async function Image({ params }: Props) {
   const { record, pairRecords } = await getSharedRecordPageData(username, id);
 
   if (!record) {
-    return new ImageResponse(
-      (
-        <div
-          style={{
-            width: "100%",
-            height: "100%",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            background: "#fafafa",
-            fontSize: 48,
-            color: "#52525b",
-          }}
-        >
-          {siteName}
-        </div>
-      ),
-      { ...size },
-    );
+    return new Response("Not Found", { status: 404 });
   }
 
   const fonts = await loadOgFonts();
 
   let pairLabel = "";
-  if (pairRecords.length > 0) {
-    const foods = pairRecords.filter((r) => isFoodCategory(r.category));
-    if (foods.length > 0) {
-      pairLabel = `合わせて: ${foods.map((f) => f.name).join("、")}`;
-    }
+  const partnerNames = getPairPartnerNames(pairRecords, record);
+  if (partnerNames.length > 0) {
+    pairLabel = `合わせて: ${partnerNames.join("、")}`;
   }
 
   const recordName = truncateOgText(record.name, 32);

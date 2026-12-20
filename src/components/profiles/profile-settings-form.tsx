@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useState } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
 import {
   createProfile,
   updateProfile,
@@ -73,25 +73,25 @@ export function ProfileSettingsForm({ mode, profile }: ProfileSettingsFormProps)
   }, [showUrlSavedNotice]);
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    if (
-      mode === "edit" &&
-      profile &&
-      !confirmUsernameChange
-    ) {
-      const form = event.currentTarget;
-      const newUsername = String(
-        new FormData(form).get("username") ?? "",
-      ).trim();
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+
+    if (mode === "edit" && profile && !confirmUsernameChange) {
+      const newUsername = String(formData.get("username") ?? "").trim();
       if (newUsername !== liveUsername) {
-        event.preventDefault();
         setConfirmUsernameChange(true);
         return;
       }
     }
+
+    // React 19 の form action による非制御フィールドの自動リセットを防ぐ
+    startTransition(() => {
+      formAction(formData);
+    });
   }
 
   return (
-    <form action={formAction} onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className="space-y-6">
       <input type="hidden" name="avatar_url" value={avatarUrl ?? ""} />
 
       {mode === "edit" && profile ? (

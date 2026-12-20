@@ -83,6 +83,13 @@ export function HeaderUserMenu({
                 プロフィール設定
               </Link>
               <Link
+                href="/settings/account"
+                className={MENU_ITEM_CLASS}
+                onClick={closeMenu}
+              >
+                アカウント設定
+              </Link>
+              <Link
                 href="/changelog"
                 className={MENU_ITEM_CLASS}
                 onClick={closeMenu}

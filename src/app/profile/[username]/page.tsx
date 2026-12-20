@@ -102,7 +102,11 @@ export default async function PublicProfilePage({
         <EmptyState variant="public-profile-empty" />
       ) : (
         <>
-          <Timeline entries={entries} showActions={false} />
+          <Timeline
+            entries={entries}
+            showActions={false}
+            detailBasePath={profileBasePath}
+          />
           <nav
             aria-label="ページ送り"
             className="mt-8 flex flex-wrap items-center justify-center gap-3"

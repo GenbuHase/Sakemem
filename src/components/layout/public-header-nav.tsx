@@ -27,7 +27,9 @@ export function PublicHeaderNav({
 
   const pageUsername = parseProfileUsername(pathname);
   const isOwner = Boolean(
-    myUsername && pageUsername && myUsername === pageUsername,
+    myUsername &&
+      pageUsername &&
+      myUsername.toLowerCase() === pageUsername.toLowerCase(),
   );
   const showEditProfile = isOwner && isPublicProfilePage(pathname);
 

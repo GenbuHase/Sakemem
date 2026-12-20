@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Field } from "@/components/ui/field";
 import { TextInput } from "@/components/ui/inputs";
+import { RECORD_FIELD_MAX_LENGTHS } from "@/lib/records/parse-form";
 import type { SakeSuggestion } from "@/lib/sakenowa/types";
 import { useSakeSuggestions } from "@/lib/sakenowa/use-suggestions";
 import { SakenowaAttribution } from "./sakenowa-attribution";
@@ -105,6 +106,7 @@ export function DrinkIdentityFields({
             id={nameId}
             name={nameField}
             required={nameRequired}
+            maxLength={RECORD_FIELD_MAX_LENGTHS.name}
             value={name}
             onChange={(event) => {
               const next = event.target.value;
@@ -169,6 +171,12 @@ export function DrinkIdentityFields({
             候補を検索中...
           </p>
         ) : null}
+
+        {enableSakeSuggest && suggestions.error ? (
+          <p role="status" className="mt-1 text-xs text-amber-700">
+            {suggestions.error}
+          </p>
+        ) : null}
       </div>
 
       {showProducer ? (
@@ -176,6 +184,7 @@ export function DrinkIdentityFields({
           id={producerId}
           name={producerField}
           label={producerLabel}
+          maxLength={RECORD_FIELD_MAX_LENGTHS.producer}
           value={producer}
           onChange={(event) => setProducer(event.target.value)}
           placeholder={producerPlaceholderText}
@@ -186,6 +195,7 @@ export function DrinkIdentityFields({
         id={subInfoId}
         name={subInfoField}
         label={subInfoLabel}
+        maxLength={RECORD_FIELD_MAX_LENGTHS.sub_info}
         value={subInfo}
         onChange={(event) => setSubInfo(event.target.value)}
         placeholder={subInfoPlaceholder}

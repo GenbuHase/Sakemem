@@ -26,25 +26,7 @@ export default async function Image({ params }: Props) {
   const { profile, totalRecords } = await getPublicProfileSummary(username);
 
   if (!profile) {
-    return new ImageResponse(
-      (
-        <div
-          style={{
-            width: "100%",
-            height: "100%",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            background: "#fafafa",
-            fontSize: 48,
-            color: "#52525b",
-          }}
-        >
-          {siteName}
-        </div>
-      ),
-      { ...size },
-    );
+    return new Response("Not Found", { status: 404 });
   }
 
   const [fonts, avatarDataUrl] = await Promise.all([

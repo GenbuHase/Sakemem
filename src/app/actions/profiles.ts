@@ -316,3 +316,50 @@ export async function removeAvatar(
     return { error: "プロフィール画像の削除に失敗しました。" };
   }
 }
+
+export async function deleteAccount(
+  confirmText: string,
+): Promise<ProfileActionState> {
+  if (confirmText.trim() !== "削除する") {
+    return { error: "確認のため「削除する」と正確に入力してください。" };
+  }
+
+  const { supabase, user } = await requireUser();
+
+  try {
+    // 1. Storage 上のプロフィール画像をベストエフォートで削除
+    const existing = await fetchProfileByUserId(supabase, user.id);
+    const pathsToRemove = new Set<string>();
+
+    const { data: listedFiles } = await supabase.storage
+      .from("profile-images")
+      .list(user.id, { limit: 100 });
+    for (const item of listedFiles ?? []) {
+      if (item.name) {
+        pathsToRemove.add(`${user.id}/${item.name}`);
+      }
+    }
+    if (pathsToRemove.size > 0) {
+      await supabase.storage
+        .from("profile-images")
+        .remove([...pathsToRemove]);
+    }
+
+    // 2. DB 側で auth.users 本人行を削除（profiles / records は CASCADE 削除）
+    const { error: deleteError } = await supabase.rpc("delete_own_account");
+    if (deleteError) {
+      console.error("deleteAccount rpc error:", deleteError);
+      return { error: "アカウントの削除に失敗しました。" };
+    }
+
+    if (existing?.username) {
+      schedulePublicProfileRevalidation(existing.username);
+    }
+
+    await supabase.auth.signOut();
+    return { success: "アカウントを削除しました。" };
+  } catch (error) {
+    console.error("deleteAccount error:", error);
+    return { error: "アカウントの削除に失敗しました。" };
+  }
+}

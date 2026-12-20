@@ -28,7 +28,7 @@ export const getPublicProfilePageData = cache(async (
 ) => {
   const supabase = getPublicClient();
   const safePage = Number.isInteger(page) && page > 0 ? page : 1;
-  const [profile, records, totalRecords] = await Promise.all([
+  const [profile, pageRecords, totalRecords] = await Promise.all([
     fetchPublicProfile(supabase, username),
     fetchPublicProfileRecords(supabase, username, {
       offset: (safePage - 1) * PUBLIC_PROFILE_RECORDS_PAGE_SIZE,
@@ -36,9 +36,44 @@ export const getPublicProfilePageData = cache(async (
     fetchPublicProfileRecordCount(supabase, username),
   ]);
 
+  // ページ境界で分断されたペアの相方（public のみ）を補完する
+  const byId = new Map(pageRecords.map((record) => [record.id, record]));
+  const pairIds = [
+    ...new Set(
+      pageRecords
+        .map((record) => record.pair_id)
+        .filter((pairId): pairId is string => pairId !== null),
+    ),
+  ];
+  if (
+    pairIds.length > 0 &&
+    (pageRecords.length === PUBLIC_PROFILE_RECORDS_PAGE_SIZE || safePage > 1)
+  ) {
+    const firstByPair = new Map<string, string>();
+    for (const record of pageRecords) {
+      if (record.pair_id && !firstByPair.has(record.pair_id)) {
+        firstByPair.set(record.pair_id, record.id);
+      }
+    }
+    const partnerGroups = await Promise.all(
+      [...firstByPair.entries()].map(([pairId, excludeId]) =>
+        fetchSharedPairRecords(supabase, username, pairId, excludeId).catch(
+          () => [],
+        ),
+      ),
+    );
+    for (const group of partnerGroups) {
+      for (const partner of group) {
+        if (partner.visibility === "public" && !byId.has(partner.id)) {
+          byId.set(partner.id, partner);
+        }
+      }
+    }
+  }
+
   return {
     profile,
-    records,
+    records: [...byId.values()],
     totalRecords,
     page: safePage,
     hasMore: safePage * PUBLIC_PROFILE_RECORDS_PAGE_SIZE < totalRecords,

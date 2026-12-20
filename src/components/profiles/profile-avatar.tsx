@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { cx } from "@/components/ui/styles";
 
 type ProfileAvatarProps = {
@@ -23,9 +26,11 @@ export function ProfileAvatar({
   avatarUrl,
   size = "md",
 }: ProfileAvatarProps) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const initial = displayName.trim().charAt(0) || "?";
+  const canRenderImage = Boolean(avatarUrl && avatarUrl !== failedUrl);
 
-  if (avatarUrl) {
+  if (canRenderImage && avatarUrl) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
@@ -34,6 +39,7 @@ export function ProfileAvatar({
         width={sizePx[size]}
         height={sizePx[size]}
         decoding="async"
+        onError={() => setFailedUrl(avatarUrl)}
         className={cx(
           "shrink-0 rounded-full object-cover",
           sizeClass[size],

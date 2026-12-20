@@ -79,29 +79,43 @@ export async function searchSakeBrands(
 
   const { brands, breweryNameById } = await fetchSakenowaData();
 
-  const matches: SakeSuggestion[] = [];
+  const scored: { score: number; suggestion: SakeSuggestion }[] = [];
 
   for (const brand of brands) {
     const breweryName = breweryNameById.get(brand.breweryId) ?? "";
-    const matchesBrand = brand.name.toLowerCase().includes(normalizedQuery);
-    const matchesBrewery = breweryName.toLowerCase().includes(normalizedQuery);
+    const brandLower = brand.name.toLowerCase();
+    const breweryLower = breweryName.toLowerCase();
 
-    if (!matchesBrand && !matchesBrewery) {
+    let score = 0;
+    if (brandLower === normalizedQuery) {
+      score = 4;
+    } else if (brandLower.startsWith(normalizedQuery)) {
+      score = 3;
+    } else if (brandLower.includes(normalizedQuery)) {
+      score = 2;
+    } else if (breweryLower.includes(normalizedQuery)) {
+      score = 1;
+    } else {
       continue;
     }
 
-    matches.push({
-      brandId: brand.id,
-      brandName: brand.name,
-      breweryName,
+    scored.push({
+      score,
+      suggestion: {
+        brandId: brand.id,
+        brandName: brand.name,
+        breweryName,
+      },
     });
-
-    if (matches.length >= limit) {
-      break;
-    }
   }
 
-  return matches;
+  scored.sort(
+    (a, b) =>
+      b.score - a.score ||
+      a.suggestion.brandName.length - b.suggestion.brandName.length,
+  );
+
+  return scored.slice(0, limit).map((item) => item.suggestion);
 }
 
 export function resetSakenowaCacheForTest(): void {

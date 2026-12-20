@@ -4,8 +4,9 @@ import { useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import {
   buildShareText,
-  getPairFoodNames,
+  getPairPartnerNames,
 } from "@/lib/sharing/build-share-text";
+import { buildRecordShareUrl } from "@/lib/sharing/build-share-url";
 import type { SakememRecord } from "@/lib/types/record";
 import { useCopyFeedback } from "@/lib/utils/use-copy-feedback";
 
@@ -25,20 +26,22 @@ export function ShareButton({
   username,
   pairRecords = [],
 }: ShareButtonProps) {
-  const { copied, copy } = useCopyFeedback();
+  const { copied: textCopied, copy: copyText } = useCopyFeedback();
+  const { copied: urlCopied, copy: copyUrl } = useCopyFeedback();
   const canNativeShare = useSyncExternalStore(
     subscribeNoop,
     getCanNativeShareSnapshot,
     getServerSnapshot,
   );
+  const shareUrl = buildRecordShareUrl(username, record.id);
   const shareText = buildShareText({
     record,
     username,
-    pairFoodNames: getPairFoodNames(pairRecords),
+    pairPartnerNames: getPairPartnerNames(pairRecords, record),
   });
 
   function shareOnX() {
-    const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
+    const url = `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
@@ -57,15 +60,23 @@ export function ShareButton({
   return (
     <div className="flex flex-wrap gap-2">
       <Button type="button" variant="secondary" size="sm" onClick={shareOnX}>
-        Twitterに投稿
+        Xで投稿
       </Button>
       <Button
         type="button"
         variant="secondary"
         size="sm"
-        onClick={() => void copy(shareText)}
+        onClick={() => void copyUrl(shareUrl)}
       >
-        {copied ? "コピーしました" : "共有文をコピー"}
+        {urlCopied ? "URLをコピーしました" : "URLをコピー"}
+      </Button>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={() => void copyText(shareText)}
+      >
+        {textCopied ? "コピーしました" : "共有文をコピー"}
       </Button>
       {canNativeShare ? (
         <Button

@@ -29,7 +29,7 @@ type VisibilitySelectorProps = {
 
 export function VisibilitySelector({
   defaultValue = "private",
-  defaultHidePlace = false,
+  defaultHidePlace = true,
 }: VisibilitySelectorProps) {
   return (
     <div className="space-y-4">

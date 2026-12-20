@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  RECORD_FIELD_MAX_LENGTHS,
   isValidRecordDate,
   parseRecordCategory,
   parseRecordWritePayload,
+  validateRecordPayloadLengths,
 } from "./parse-form";
 
 describe("isValidRecordDate", () => {
@@ -80,5 +82,29 @@ describe("parseRecordWritePayload", () => {
     expect(payload.producer).toBeNull();
     expect(payload.style).toBeNull();
     expect(payload.visibility).toBe("private");
+  });
+});
+
+describe("validateRecordPayloadLengths", () => {
+  it("accepts payloads within limits and rejects overly long text", () => {
+    expect(
+      validateRecordPayloadLengths({
+        name: "あ".repeat(RECORD_FIELD_MAX_LENGTHS.name),
+        producer: null,
+        sub_info: null,
+        place: null,
+        comment: "い".repeat(RECORD_FIELD_MAX_LENGTHS.comment),
+      }),
+    ).toBeNull();
+
+    expect(
+      validateRecordPayloadLengths({
+        name: "あ".repeat(RECORD_FIELD_MAX_LENGTHS.name + 1),
+        producer: null,
+        sub_info: null,
+        place: null,
+        comment: null,
+      }),
+    ).not.toBeNull();
   });
 });

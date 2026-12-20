@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Header } from "@/components/header";
+import { SiteFooter } from "@/components/layout/site-footer";
 import { useAuth } from "@/components/providers/auth-provider";
 import { RecordsProvider } from "@/components/providers/records-provider";
 import { getClientAuthRedirect } from "@/lib/auth/client-guard";
@@ -40,6 +41,7 @@ export function AuthenticatedApp({ children }: { children: React.ReactNode }) {
           </span>
         </main>
       )}
+      <SiteFooter />
     </>
   );
 }
