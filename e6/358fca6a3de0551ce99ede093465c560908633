@@ -1,0 +1,150 @@
+next.config.ts
+  h_949a05ab995868 4-26,36-43
+src/app/(app)/settings/account/page.tsx
+  h_949a05ab995868 1-10
+src/app/(site)/changelog/page.tsx
+  h_949a05ab995868 11,13-14,19
+src/app/(site)/forgot-password/page.tsx
+  h_949a05ab995868 1-15
+src/app/(site)/layout.tsx
+  h_949a05ab995868 2,13
+src/app/(site)/privacy/page.tsx
+  h_949a05ab995868 1-75
+src/app/(site)/reset-password/page.tsx
+  h_949a05ab995868 1-15
+src/app/(site)/terms/page.tsx
+  h_949a05ab995868 1-82
+src/app/actions/profiles.ts
+  h_949a05ab995868 319-365
+src/app/actions/records.ts
+  h_949a05ab995868 14,19,122-133,138,162-176,180,229-246,248-249
+src/app/auth/callback/route.ts
+  h_949a05ab995868 1,6-14,18-22,26-33
+src/app/layout.tsx
+  h_949a05ab995868 4,62
+src/app/not-found.tsx
+  h_949a05ab995868 9-12,15-25,47
+src/app/profile/[username]/[id]/opengraph-image.tsx
+  h_949a05ab995868 10,26,32-34
+src/app/profile/[username]/opengraph-image.tsx
+  h_949a05ab995868 29
+src/app/profile/[username]/page.tsx
+  h_949a05ab995868 105-109
+src/app/profile/layout.tsx
+  h_949a05ab995868 2,13
+src/app/robots.ts
+  h_949a05ab995868 1-23
+src/app/sitemap.ts
+  h_949a05ab995868 1-34
+src/components/analytics/ga-consent-control.tsx
+  h_949a05ab995868 1-51
+src/components/analytics/ga-notice-banner.tsx
+  h_949a05ab995868 3,5-6,8-9,18,20-21,24,38,47-54,56-72
+src/components/analytics/ga-script.tsx
+  h_949a05ab995868 1-27
+src/components/auth/auth-form.tsx
+  h_949a05ab995868 21,35-36,44-45,53,98-102,121,139-172,213-214,217-227,235-249,255-268
+src/components/auth/forgot-password-form.tsx
+  h_949a05ab995868 1-92
+src/components/auth/reset-password-form.tsx
+  h_949a05ab995868 1-118
+src/components/header-nav.tsx
+  h_949a05ab995868 129-131,152-159
+src/components/header-user-menu.tsx
+  h_949a05ab995868 85-91
+src/components/home/home-page-content.tsx
+  h_949a05ab995868 6-23,28-29,66-86
+src/components/layout/authenticated-app.tsx
+  h_949a05ab995868 6,44
+src/components/layout/public-header-nav.tsx
+  h_949a05ab995868 30-32
+src/components/layout/site-footer.tsx
+  h_949a05ab995868 1-24
+src/components/profiles/account-settings-page-content.tsx
+  h_949a05ab995868 1-274
+src/components/profiles/profile-avatar.tsx
+  h_949a05ab995868 1-3,29,31,33,42
+src/components/profiles/profile-settings-form.tsx
+  h_949a05ab995868 5,76-80,86-90,94
+src/components/profiles/username-field.tsx
+  h_949a05ab995868 30,43-44,114,118
+src/components/records/drink-identity-fields.tsx
+  h_949a05ab995868 6,109,174-179,187,198
+src/components/records/edit-record-form.tsx
+  h_949a05ab995868 4,20,52-60,67,84
+src/components/records/pair-record-card.tsx
+  h_949a05ab995868 9,20,46,58
+src/components/records/record-core-fields.tsx
+  h_949a05ab995868 5,11,112,139
+src/components/records/record-detail.tsx
+  h_949a05ab995868 1,8,16-33,39,49,57-59,71-85,87-96,113,115-132,166-176
+src/components/records/record-form.tsx
+  h_949a05ab995868 4,19,26,34-35,65-90,94,110,151,153-154,177,179-180,185,187-188,190-191,214-218,220,222,226-227,233-242
+src/components/records/record-metadata.tsx
+  h_949a05ab995868 2,20
+src/components/records/record-stats.tsx
+  h_949a05ab995868 6,9,15-20
+src/components/records/timeline-container.tsx
+  h_949a05ab995868 16-18,54-55,127-146,166-168,188,191-208
+src/components/records/timeline.tsx
+  h_949a05ab995868 15,30,68-70,79
+src/components/sharing/share-button.tsx
+  h_949a05ab995868 7,9,29-30,36,40,44,63,69,71-79
+src/components/sharing/visibility-selector.tsx
+  h_949a05ab995868 32
+src/lib/analytics/ga-notice-storage.ts
+  h_949a05ab995868 1-4,7,9,13-21,23,27,29-30,37-44,49-55
+src/lib/announcements/changelog.ts
+  h_949a05ab995868 5-18
+src/lib/constants/categories.ts
+  h_949a05ab995868 30-45
+src/lib/metadata/record-share.ts
+  h_949a05ab995868 2,13,22-24,39-40
+src/lib/profiles/validate-username.test.ts
+  h_949a05ab995868 18-24
+src/lib/profiles/validate-username.ts
+  h_949a05ab995868 3-52,61-63
+src/lib/records/export-records.test.ts
+  h_949a05ab995868 1-49
+src/lib/records/export-records.ts
+  h_949a05ab995868 1-56
+src/lib/records/group-timeline.test.ts
+  h_949a05ab995868 88-104
+src/lib/records/group-timeline.ts
+  h_949a05ab995868 44-50
+src/lib/records/parse-form.test.ts
+  h_949a05ab995868 3,7,87-110
+src/lib/records/parse-form.ts
+  h_949a05ab995868 20-62
+src/lib/records/repository.ts
+  h_949a05ab995868 1,9,295-320
+src/lib/routing/revalidate-public.test.ts
+  h_949a05ab995868 22,25,32,35,39,58,65,89
+src/lib/routing/revalidate-public.ts
+  h_949a05ab995868 7-8,12
+src/lib/sakenowa/client.ts
+  h_949a05ab995868 82,86-98,102-108,112-118
+src/lib/sakenowa/use-suggestions.ts
+  h_949a05ab995868 14,22,49,56-58,70,75-78,112-116
+src/lib/sharing/build-share-text.test.ts
+  h_949a05ab995868 9-13,38,41-43,50-60,66,69-71,77-93
+src/lib/sharing/build-share-text.ts
+  h_949a05ab995868 9,12-39,43-44,46-47,49,52,54-56,67-71
+src/lib/sharing/public-data.ts
+  h_949a05ab995868 31,39-73,76
+src/lib/supabase/database.types.ts
+  h_949a05ab995868 131-148
+supabase/migrations/20261221000000_service_hardening_and_stats.sql
+  h_949a05ab995868 1-185
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e6358fca6a3de0551ce99ede093465c560908633",
+  "prompts": {},
+  "humans": {
+    "h_949a05ab995868": {
+      "author": "Genbu Hase <14960841+GenbuHase@users.noreply.github.com>"
+    }
+  }
+}
