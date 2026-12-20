@@ -63,6 +63,22 @@ export type Database = {
         Update: ProfileUpdateRow;
         Relationships: [];
       };
+      avatar_folders: {
+        Row: {
+          user_id: string;
+          folder_id: string;
+          created_at: string;
+        };
+        Insert: {
+          user_id: string;
+          folder_id?: string;
+          created_at?: string;
+        };
+        Update: {
+          folder_id?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -145,6 +161,28 @@ export type Database = {
       delete_own_account: {
         Args: Record<PropertyKey, never>;
         Returns: undefined;
+      };
+      get_or_create_avatar_folder: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      search_own_records: {
+        Args: {
+          p_query?: string | null;
+          p_kind?: string | null;
+          p_category?: string | null;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: SakememRecord[];
+      };
+      search_own_records_count: {
+        Args: {
+          p_query?: string | null;
+          p_kind?: string | null;
+          p_category?: string | null;
+        };
+        Returns: number;
       };
     };
     Enums: {

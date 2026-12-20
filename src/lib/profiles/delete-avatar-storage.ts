@@ -77,8 +77,14 @@ export function isAllowedProfileAvatarUrl(
   return parseProfileImageObjectPath(avatarUrl, supabaseUrl) !== null;
 }
 
+function normalizeAllowedFolders(
+  allowedFolders: string | readonly string[],
+): readonly string[] {
+  return typeof allowedFolders === "string" ? [allowedFolders] : allowedFolders;
+}
+
 export function isOwnedProfileAvatarUrl(
-  userId: string,
+  allowedFolders: string | readonly string[],
   avatarUrl: string,
   supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL,
 ): boolean {
@@ -87,20 +93,25 @@ export function isOwnedProfileAvatarUrl(
   }
 
   const objectPath = parseProfileImageObjectPath(avatarUrl, supabaseUrl);
-  return objectPath !== null && isOwnedProfileImagePath(userId, objectPath);
+  return objectPath !== null && isOwnedProfileImagePath(allowedFolders, objectPath);
 }
 
 export function isOwnedProfileImagePath(
-  userId: string,
+  allowedFolders: string | readonly string[],
   objectPath: string,
 ): boolean {
-  return isSafeObjectPath(objectPath) && objectPath.startsWith(`${userId}/`);
+  if (!isSafeObjectPath(objectPath)) {
+    return false;
+  }
+  return normalizeAllowedFolders(allowedFolders).some(
+    (folder) => folder.length > 0 && objectPath.startsWith(`${folder}/`),
+  );
 }
 
 /** Storage オブジェクトの削除はベストエフォート（失敗しても呼び出し元は続行） */
 export async function deleteStoredAvatar(
   supabase: AppSupabaseClient,
-  userId: string,
+  allowedFolders: string | readonly string[],
   avatarUrl: string | null | undefined,
 ): Promise<void> {
   if (!avatarUrl) {
@@ -111,7 +122,7 @@ export async function deleteStoredAvatar(
     avatarUrl,
     process.env.NEXT_PUBLIC_SUPABASE_URL,
   );
-  if (!objectPath || !isOwnedProfileImagePath(userId, objectPath)) {
+  if (!objectPath || !isOwnedProfileImagePath(allowedFolders, objectPath)) {
     return;
   }
 

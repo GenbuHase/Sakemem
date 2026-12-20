@@ -66,14 +66,43 @@ function parseBio(value: FormDataEntryValue | null): string | null {
   return trimmed;
 }
 
+async function getOwnedAvatarFolders(
+  supabase: AppSupabaseClient,
+  userId: string,
+): Promise<string[]> {
+  const folders = [userId];
+  const { data } = await supabase
+    .from("avatar_folders")
+    .select("folder_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (data?.folder_id && !folders.includes(data.folder_id)) {
+    folders.push(data.folder_id);
+  }
+  return folders;
+}
+
+async function resolveAvatarUploadFolder(
+  supabase: AppSupabaseClient,
+  userId: string,
+): Promise<string> {
+  const { data, error } = await supabase.rpc("get_or_create_avatar_folder");
+  if (!error && typeof data === "string" && data.length > 0) {
+    return data;
+  }
+  // マイグレーション未適用環境への後方互換フォールバック
+  return userId;
+}
+
 function parseAvatarUrl(
   value: FormDataEntryValue | null,
-  userId: string,
+  allowedFolders: readonly string[],
 ): string | null | undefined {
   if (value === null) return undefined;
   const trimmed = String(value).trim();
   if (!trimmed) return null;
-  if (!isOwnedProfileAvatarUrl(userId, trimmed)) {
+  if (!isOwnedProfileAvatarUrl(allowedFolders, trimmed)) {
     throw new Error("プロフィール画像URLが不正です。");
   }
   return trimmed;
@@ -120,7 +149,9 @@ export async function createProfile(
     );
     const display_name = parseDisplayName(formData.get("display_name"));
     const bio = parseBio(formData.get("bio"));
-    const avatar_url = parseAvatarUrl(formData.get("avatar_url"), user.id) ?? null;
+    const allowedFolders = await getOwnedAvatarFolders(supabase, user.id);
+    const avatar_url =
+      parseAvatarUrl(formData.get("avatar_url"), allowedFolders) ?? null;
 
     const input: CreateProfileInput = { username, display_name, bio, avatar_url };
     const profile = await insertProfile(supabase, user.id, input);
@@ -164,14 +195,15 @@ export async function updateProfile(
       ),
     };
 
-    const avatarUrl = parseAvatarUrl(formData.get("avatar_url"), user.id);
+    const allowedFolders = await getOwnedAvatarFolders(supabase, user.id);
+    const avatarUrl = parseAvatarUrl(formData.get("avatar_url"), allowedFolders);
     if (avatarUrl !== undefined) {
       patch.avatar_url = avatarUrl;
     }
 
     const updated = await updateProfileByUserId(supabase, user.id, patch);
     if (existing.avatar_url && existing.avatar_url !== updated.avatar_url) {
-      await deleteStoredAvatar(supabase, user.id, existing.avatar_url);
+      await deleteStoredAvatar(supabase, allowedFolders, existing.avatar_url);
     }
     schedulePublicProfileRevalidation(updated.username, existing.username);
 
@@ -222,7 +254,10 @@ export async function uploadAvatar(
     return { error: validation.error };
   }
 
-  const objectPath = `${user.id}/${randomUUID()}.webp`;
+  const uploadFolder = await resolveAvatarUploadFolder(supabase, user.id);
+  const allowedFolders =
+    uploadFolder === user.id ? [user.id] : [user.id, uploadFolder];
+  const objectPath = `${uploadFolder}/${randomUUID()}.webp`;
   let uploaded = false;
 
   try {
@@ -265,7 +300,7 @@ export async function uploadAvatar(
     }
 
     if (previousUrl && previousUrl !== publicUrl) {
-      await deleteStoredAvatar(supabase, user.id, previousUrl);
+      await deleteStoredAvatar(supabase, allowedFolders, previousUrl);
     }
 
     return { url: publicUrl, profile: updatedProfile };
@@ -289,6 +324,7 @@ export async function removeAvatar(
   const { supabase, user } = await requireUser();
 
   try {
+    const allowedFolders = await getOwnedAvatarFolders(supabase, user.id);
     const existing = await fetchProfileByUserId(supabase, user.id);
     const urlToDelete = existing?.avatar_url ?? currentUrl ?? null;
 
@@ -301,14 +337,14 @@ export async function removeAvatar(
         avatar_url: null,
       });
       schedulePublicProfileRevalidation(existing.username);
-      await deleteStoredAvatar(supabase, user.id, urlToDelete);
+      await deleteStoredAvatar(supabase, allowedFolders, urlToDelete);
       return {
         success: "プロフィール画像を削除しました。",
         profile,
       };
     }
 
-    await deleteStoredAvatar(supabase, user.id, urlToDelete);
+    await deleteStoredAvatar(supabase, allowedFolders, urlToDelete);
 
     return { success: "プロフィール画像を削除しました。" };
   } catch (error) {
@@ -327,16 +363,19 @@ export async function deleteAccount(
   const { supabase, user } = await requireUser();
 
   try {
-    // 1. Storage 上のプロフィール画像をベストエフォートで削除
+    // 1. Storage 上のプロフィール画像をベストエフォートで削除（旧 userId フォルダ + 新ランダムフォルダ）
     const existing = await fetchProfileByUserId(supabase, user.id);
+    const ownedFolders = await getOwnedAvatarFolders(supabase, user.id);
     const pathsToRemove = new Set<string>();
 
-    const { data: listedFiles } = await supabase.storage
-      .from("profile-images")
-      .list(user.id, { limit: 100 });
-    for (const item of listedFiles ?? []) {
-      if (item.name) {
-        pathsToRemove.add(`${user.id}/${item.name}`);
+    for (const folder of ownedFolders) {
+      const { data: listedFiles } = await supabase.storage
+        .from("profile-images")
+        .list(folder, { limit: 100 });
+      for (const item of listedFiles ?? []) {
+        if (item.name) {
+          pathsToRemove.add(`${folder}/${item.name}`);
+        }
       }
     }
     if (pathsToRemove.size > 0) {

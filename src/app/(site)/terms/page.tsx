@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { OperatorContactSection } from "@/components/legal/operator-contact-section";
 import { PageHeader } from "@/components/ui/page-header";
 
 export const metadata: Metadata = {
@@ -68,6 +69,8 @@ export default function TermsPage() {
             本サービスは現状有姿で提供され、継続的な提供・完全性・特定目的への適合性を保証するものではありません。本規約は必要に応じて更新され、本ページに掲載した時点で効力を生じます。
           </p>
         </section>
+
+        <OperatorContactSection sectionNumber={8} />
 
         <p className="border-t border-zinc-200 pt-4 text-xs text-zinc-500">
           個人情報の取り扱いについては{" "}

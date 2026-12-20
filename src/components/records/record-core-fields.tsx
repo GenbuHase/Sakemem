@@ -35,6 +35,8 @@ type RecordCoreFieldsProps = {
   defaultRating?: number | null;
   defaultComment?: string;
   defaultFlavorMetrics?: FlavorMetrics;
+  nameSuggestions?: readonly string[];
+  producerSuggestions?: readonly string[];
 };
 
 /**
@@ -62,6 +64,8 @@ export function RecordCoreFields({
   defaultRating,
   defaultComment,
   defaultFlavorMetrics,
+  nameSuggestions,
+  producerSuggestions,
 }: RecordCoreFieldsProps) {
   const nameField = `${prefix}_name`;
   const producerField = `${prefix}_producer`;
@@ -117,6 +121,8 @@ export function RecordCoreFields({
         defaultName={defaultName}
         defaultProducer={defaultProducer}
         defaultSubInfo={defaultSubInfo}
+        nameSuggestions={nameSuggestions}
+        producerSuggestions={producerSuggestions}
       />
 
       <RatingInput

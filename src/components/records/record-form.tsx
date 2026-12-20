@@ -1,11 +1,20 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   createRecords,
   type RecordActionState,
 } from "@/app/actions/records";
+import { useAuth } from "@/components/providers/auth-provider";
 import { useRecords } from "@/components/providers/records-provider";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
@@ -16,6 +25,16 @@ import {
   CATEGORY_LABELS,
   isFoodCategory,
 } from "@/lib/constants/categories";
+import {
+  clearRecordDraft,
+  extractRecordDraftFromFormData,
+  hasDraftContent,
+  loadRecordDraft,
+  saveRecordDraft,
+  type RecordDraft,
+  type RecordDraftItem,
+} from "@/lib/records/draft-storage";
+import { buildHistorySuggestions } from "@/lib/records/history-suggestions";
 import { RECORD_FIELD_MAX_LENGTHS } from "@/lib/records/parse-form";
 import { RECORD_CATEGORIES, type RecordCategory } from "@/lib/types/record";
 import { getTodayDateString } from "@/lib/utils/date";
@@ -26,21 +45,105 @@ const initialState: RecordActionState | null = null;
 const MAX_PAIR_FOOD_COUNT = 20;
 
 export function RecordForm() {
-  const { status, loadRecords, upsertRecords } = useRecords();
+  const { user } = useAuth();
+  const userId = user?.id ?? "";
+  const { status, records, loadRecords, upsertRecords } = useRecords();
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
+  const saveTimerRef = useRef<number | null>(null);
+  const placeListId = useId();
   const [date, setDate] = useState("");
   const [category, setCategory] = useState<RecordCategory>("japanese-sake");
   const [includePairFood, setIncludePairFood] = useState(false);
   const nextPairKeyRef = useRef(2);
   const [pairFoodKeys, setPairFoodKeys] = useState<number[]>([1]);
+  const [pendingDraft, setPendingDraft] = useState<RecordDraft | null>(null);
+  const [appliedDraft, setAppliedDraft] = useState<RecordDraft | null>(null);
+  const [formResetKey, setFormResetKey] = useState(0);
+  const [isDirty, setIsDirty] = useState(false);
+
+  const mainSuggestions = useMemo(
+    () => buildHistorySuggestions(records, category),
+    [category, records],
+  );
+  const foodSuggestions = useMemo(
+    () => buildHistorySuggestions(records, "food"),
+    [records],
+  );
 
   // SSR（UTC）とブラウザ（JST 等）の差異による Hydration Mismatch を避けるためマウント後に設定
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDate((current) => current || getTodayDateString());
+      if (userId) {
+        const saved = loadRecordDraft(userId);
+        if (saved) {
+          setPendingDraft(saved);
+        }
+      }
     }, 0);
     return () => window.clearTimeout(timer);
+  }, [userId]);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [isDirty]);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+      }
+    };
   }, []);
+
+  function scheduleDraftSave() {
+    if (!userId || !formRef.current) return;
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = window.setTimeout(() => {
+      if (!formRef.current) return;
+      const draft = extractRecordDraftFromFormData(
+        new FormData(formRef.current),
+        category,
+        includePairFood,
+        pairFoodKeys.length,
+      );
+      setIsDirty(hasDraftContent(draft));
+      saveRecordDraft(userId, draft);
+    }, 400);
+  }
+
+  function handleRestoreDraft() {
+    if (!pendingDraft) return;
+    const count = Math.max(1, pendingDraft.pairFoods.length);
+    const nextKeys = Array.from({ length: count }, () => {
+      const nextKey = nextPairKeyRef.current;
+      nextPairKeyRef.current += 1;
+      return nextKey;
+    });
+    setDate(pendingDraft.date || getTodayDateString());
+    setCategory(pendingDraft.category);
+    setIncludePairFood(pendingDraft.includePairFood);
+    setPairFoodKeys(nextKeys);
+    setAppliedDraft(pendingDraft);
+    setPendingDraft(null);
+    setIsDirty(true);
+    setFormResetKey((prev) => prev + 1);
+  }
+
+  function handleDiscardDraft() {
+    if (userId) {
+      clearRecordDraft(userId);
+    }
+    setPendingDraft(null);
+  }
 
   async function submitAction(
     prevState: RecordActionState | null,
@@ -48,6 +151,13 @@ export function RecordForm() {
   ): Promise<RecordActionState> {
     const result = await createRecords(prevState, formData);
     if (!result.error && result.records) {
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+      }
+      if (userId) {
+        clearRecordDraft(userId);
+      }
+      setIsDirty(false);
       if (status !== "ready") {
         await loadRecords({ force: true }).catch(() => undefined);
       }
@@ -80,101 +190,165 @@ export function RecordForm() {
       nextPairKeyRef.current += 1;
       return [...current, nextKey];
     });
+    scheduleDraftSave();
   }
 
   function handleRemovePairFood(targetKey: number) {
     setPairFoodKeys((current) =>
       current.length > 1 ? current.filter((key) => key !== targetKey) : current,
     );
+    scheduleDraftSave();
   }
 
   const isFood = isFoodCategory(category);
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <SectionCard title="基本情報">
-        <div className="space-y-4">
-          <TextInput
-            id="date"
-            name="date"
-            type="date"
-            label="日付"
-            required
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-          />
-          <TextInput
-            id="place"
-            name="place"
-            label="場所"
-            maxLength={RECORD_FIELD_MAX_LENGTHS.place}
-            placeholder="居酒屋名、自宅 など"
-          />
+    <div className="space-y-6">
+      {pendingDraft ? (
+        <div
+          role="status"
+          className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p>前回の未保存の下書きがあります。続きから入力できます。</p>
+          <div className="flex shrink-0 gap-2">
+            <Button type="button" size="sm" onClick={handleRestoreDraft}>
+              復元する
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={handleDiscardDraft}
+            >
+              破棄
+            </Button>
+          </div>
         </div>
-      </SectionCard>
-
-      <SectionCard title="記録">
-        <div className="space-y-4">
-          <Select
-            id="category"
-            name="category"
-            label="カテゴリ"
-            required
-            value={category}
-            onChange={(event) =>
-              setCategory(event.target.value as RecordCategory)
-            }
-          >
-            {RECORD_CATEGORIES.map((value) => (
-              <option key={value} value={value}>
-                {CATEGORY_LABELS[value]}
-              </option>
-            ))}
-          </Select>
-
-          <RecordCoreFields
-            prefix="record"
-            category={category}
-            enableSakeSuggest={category === "japanese-sake"}
-            nameLabel={isFood ? "おつまみの名前" : "名前"}
-            namePlaceholder={
-              isFood ? "枝豆、焼き鳥 など" : "銘柄名・商品名"
-            }
-            subInfoPlaceholder={
-              isFood ? "ジャンル、調理法 など" : "スタイル、生産地 など"
-            }
-          />
-
-          {!isFood ? (
-            <PairFoodSection
-              includePairFood={includePairFood}
-              pairFoodKeys={pairFoodKeys}
-              onTogglePair={setIncludePairFood}
-              onAddPairFood={handleAddPairFood}
-              onRemovePairFood={handleRemovePairFood}
-            />
-          ) : null}
-        </div>
-      </SectionCard>
-
-      <SectionCard title="公開設定">
-        <VisibilitySelector />
-      </SectionCard>
-
-      {state?.error ? (
-        <FormMessage variant="error">{state.error}</FormMessage>
       ) : null}
 
-      <Button type="submit" fullWidth size="lg" disabled={pending}>
-        {pending ? "保存中..." : "記録を保存"}
-      </Button>
-    </form>
+      <form
+        key={formResetKey}
+        ref={formRef}
+        onSubmit={handleSubmit}
+        onChange={scheduleDraftSave}
+        className="space-y-6"
+      >
+        <SectionCard title="基本情報">
+          <div className="space-y-4">
+            <TextInput
+              id="date"
+              name="date"
+              type="date"
+              label="日付"
+              required
+              value={date}
+              onChange={(event) => {
+                setDate(event.target.value);
+                scheduleDraftSave();
+              }}
+            />
+            <TextInput
+              id="place"
+              name="place"
+              label="場所"
+              maxLength={RECORD_FIELD_MAX_LENGTHS.place}
+              defaultValue={appliedDraft?.place ?? ""}
+              list={mainSuggestions.places.length > 0 ? placeListId : undefined}
+              placeholder="居酒屋名、自宅 など"
+            />
+            {mainSuggestions.places.length > 0 ? (
+              <datalist id={placeListId}>
+                {mainSuggestions.places.map((item) => (
+                  <option key={item} value={item} />
+                ))}
+              </datalist>
+            ) : null}
+          </div>
+        </SectionCard>
+
+        <SectionCard title="記録">
+          <div className="space-y-4">
+            <Select
+              id="category"
+              name="category"
+              label="カテゴリ"
+              required
+              value={category}
+              onChange={(event) => {
+                setCategory(event.target.value as RecordCategory);
+                scheduleDraftSave();
+              }}
+            >
+              {RECORD_CATEGORIES.map((value) => (
+                <option key={value} value={value}>
+                  {CATEGORY_LABELS[value]}
+                </option>
+              ))}
+            </Select>
+
+            <RecordCoreFields
+              prefix="record"
+              category={category}
+              enableSakeSuggest={category === "japanese-sake"}
+              nameLabel={isFood ? "おつまみの名前" : "名前"}
+              namePlaceholder={
+                isFood ? "枝豆、焼き鳥 など" : "銘柄名・商品名"
+              }
+              subInfoPlaceholder={
+                isFood ? "ジャンル、調理法 など" : "スタイル、生産地 など"
+              }
+              defaultName={appliedDraft?.main.name}
+              defaultProducer={appliedDraft?.main.producer}
+              defaultStyle={appliedDraft?.main.style}
+              defaultSubInfo={appliedDraft?.main.sub_info}
+              defaultRating={appliedDraft?.main.rating}
+              defaultComment={appliedDraft?.main.comment}
+              defaultFlavorMetrics={appliedDraft?.main.flavor_metrics}
+              nameSuggestions={mainSuggestions.names}
+              producerSuggestions={mainSuggestions.producers}
+            />
+
+            {!isFood ? (
+              <PairFoodSection
+                includePairFood={includePairFood}
+                pairFoodKeys={pairFoodKeys}
+                foodNameSuggestions={foodSuggestions.names}
+                draftPairFoods={appliedDraft?.pairFoods}
+                onTogglePair={(checked) => {
+                  setIncludePairFood(checked);
+                  scheduleDraftSave();
+                }}
+                onAddPairFood={handleAddPairFood}
+                onRemovePairFood={handleRemovePairFood}
+              />
+            ) : null}
+          </div>
+        </SectionCard>
+
+        <SectionCard title="公開設定">
+          <VisibilitySelector
+            defaultValue={appliedDraft?.visibility ?? "private"}
+            defaultHidePlace={appliedDraft?.hidePlaceWhenShared ?? true}
+          />
+        </SectionCard>
+
+        {state?.error ? (
+          <FormMessage variant="error">{state.error}</FormMessage>
+        ) : null}
+
+        <Button type="submit" fullWidth size="lg" disabled={pending}>
+          {pending ? "保存中..." : "記録を保存"}
+        </Button>
+      </form>
+    </div>
   );
 }
 
 type PairFoodSectionProps = {
   includePairFood: boolean;
   pairFoodKeys: number[];
+  foodNameSuggestions: readonly string[];
+  draftPairFoods?: RecordDraftItem[];
   onTogglePair(checked: boolean): void;
   onAddPairFood(): void;
   onRemovePairFood(key: number): void;
@@ -183,6 +357,8 @@ type PairFoodSectionProps = {
 function PairFoodSection({
   includePairFood,
   pairFoodKeys,
+  foodNameSuggestions,
+  draftPairFoods,
   onTogglePair,
   onAddPairFood,
   onRemovePairFood,
@@ -217,18 +393,27 @@ function PairFoodSection({
             value={pairFoodKeys.length}
           />
           <div className="space-y-3">
-            {pairFoodKeys.map((itemKey, index) => (
-              <PairFoodFields
-                key={itemKey}
-                index={index}
-                required={index === 0}
-                onRemove={
-                  pairFoodKeys.length > 1
-                    ? () => onRemovePairFood(itemKey)
-                    : undefined
-                }
-              />
-            ))}
+            {pairFoodKeys.map((itemKey, index) => {
+              const draftItem = draftPairFoods?.[index];
+              return (
+                <PairFoodFields
+                  key={itemKey}
+                  index={index}
+                  required={index === 0}
+                  nameSuggestions={foodNameSuggestions}
+                  defaultName={draftItem?.name}
+                  defaultSubInfo={draftItem?.sub_info}
+                  defaultRating={draftItem?.rating}
+                  defaultComment={draftItem?.comment}
+                  defaultFlavorMetrics={draftItem?.flavor_metrics}
+                  onRemove={
+                    pairFoodKeys.length > 1
+                      ? () => onRemovePairFood(itemKey)
+                      : undefined
+                  }
+                />
+              );
+            })}
           </div>
           <Button
             type="button"

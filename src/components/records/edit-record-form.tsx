@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState, useId, useMemo, useState } from "react";
 import {
   updateRecord,
   type RecordActionState,
@@ -17,6 +17,7 @@ import {
   DRINK_CATEGORIES,
   isFoodCategory,
 } from "@/lib/constants/categories";
+import { buildHistorySuggestions } from "@/lib/records/history-suggestions";
 import { RECORD_FIELD_MAX_LENGTHS } from "@/lib/records/parse-form";
 import type { RecordCategory, SakememRecord } from "@/lib/types/record";
 import { RecordCoreFields } from "./record-core-fields";
@@ -28,9 +29,14 @@ type EditRecordFormProps = {
 };
 
 export function EditRecordForm({ record }: EditRecordFormProps) {
-  const { upsertRecords } = useRecords();
+  const { records, upsertRecords } = useRecords();
   const router = useRouter();
+  const placeListId = useId();
   const [category, setCategory] = useState<RecordCategory>(record.category);
+  const suggestions = useMemo(
+    () => buildHistorySuggestions(records, category),
+    [category, records],
+  );
 
   async function submitAction(
     prevState: RecordActionState | null,
@@ -82,9 +88,17 @@ export function EditRecordForm({ record }: EditRecordFormProps) {
             name="place"
             label="場所"
             maxLength={RECORD_FIELD_MAX_LENGTHS.place}
+            list={suggestions.places.length > 0 ? placeListId : undefined}
             placeholder="居酒屋名、自宅 など"
             defaultValue={record.place ?? ""}
           />
+          {suggestions.places.length > 0 ? (
+            <datalist id={placeListId}>
+              {suggestions.places.map((item) => (
+                <option key={item} value={item} />
+              ))}
+            </datalist>
+          ) : null}
         </div>
       </SectionCard>
 
@@ -129,6 +143,8 @@ export function EditRecordForm({ record }: EditRecordFormProps) {
             defaultRating={record.rating}
             defaultComment={record.comment ?? ""}
             defaultFlavorMetrics={record.flavor_metrics}
+            nameSuggestions={suggestions.names}
+            producerSuggestions={suggestions.producers}
           />
         </div>
       </SectionCard>

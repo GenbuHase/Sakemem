@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { GaConsentControl } from "@/components/analytics/ga-consent-control";
+import { OperatorContactSection } from "@/components/legal/operator-contact-section";
 import { PageHeader } from "@/components/ui/page-header";
 
 export const metadata: Metadata = {
@@ -61,6 +62,8 @@ export default function PrivacyPage() {
             利用者はログイン後のアカウント設定画面から、自身の記録を JSON / CSV 形式でエクスポートできます。また、アカウント削除を実行すると、プロフィール・記録・画像データが削除されます。
           </p>
         </section>
+
+        <OperatorContactSection sectionNumber={6} />
 
         <p className="border-t border-zinc-200 pt-4 text-xs text-zinc-500">
           利用条件については{" "}

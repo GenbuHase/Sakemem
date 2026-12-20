@@ -73,4 +73,30 @@ describe("isOwnedProfileAvatarUrl", () => {
       ),
     ).toBe(false);
   });
+
+  it("supports both legacy user id and randomized avatar folder", () => {
+    const supabaseUrl = "https://example.supabase.co";
+    const allowedFolders = ["user-1", "folder-random-uuid"];
+    expect(
+      isOwnedProfileAvatarUrl(
+        allowedFolders,
+        "https://example.supabase.co/storage/v1/object/public/profile-images/user-1/old.webp",
+        supabaseUrl,
+      ),
+    ).toBe(true);
+    expect(
+      isOwnedProfileAvatarUrl(
+        allowedFolders,
+        "https://example.supabase.co/storage/v1/object/public/profile-images/folder-random-uuid/new.webp",
+        supabaseUrl,
+      ),
+    ).toBe(true);
+    expect(
+      isOwnedProfileAvatarUrl(
+        allowedFolders,
+        "https://example.supabase.co/storage/v1/object/public/profile-images/other-folder/new.webp",
+        supabaseUrl,
+      ),
+    ).toBe(false);
+  });
 });

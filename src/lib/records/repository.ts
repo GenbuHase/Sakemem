@@ -8,6 +8,7 @@ import type {
 } from "@/lib/types/record";
 import type { RecordAnalysis } from "./analyze-records";
 import { compareRecordsDesc } from "./client-cache";
+import type { RecordFilters } from "./filter-records";
 
 export type RecordWritePayload = {
   date: string;
@@ -316,5 +317,44 @@ export async function fetchOwnRecordStats(
       count: Number(item.count ?? 0),
       avgRating: item.avgRating === null ? null : Number(item.avgRating),
     })),
+  };
+}
+
+export type ServerSearchResult = {
+  records: SakememRecord[];
+  totalCount: number;
+};
+
+/**
+ * 全記録を対象にサーバー側 RPC でフィルタ検索する。
+ * マイグレーション未適用などで RPC が呼べない場合は null を返す。
+ */
+export async function searchOwnRecords(
+  supabase: AppSupabaseClient,
+  filters: RecordFilters,
+  limit = 100,
+): Promise<ServerSearchResult | null> {
+  const args = {
+    p_query: filters.query?.trim() || null,
+    p_kind: filters.kind ?? "all",
+    p_category: filters.category ?? null,
+  };
+
+  const [recordsResult, countResult] = await Promise.all([
+    supabase.rpc("search_own_records", {
+      ...args,
+      p_limit: limit,
+      p_offset: 0,
+    }),
+    supabase.rpc("search_own_records_count", args),
+  ]);
+
+  if (recordsResult.error || countResult.error) {
+    return null;
+  }
+
+  return {
+    records: recordsResult.data ?? [],
+    totalCount: Number(countResult.data ?? recordsResult.data?.length ?? 0),
   };
 }

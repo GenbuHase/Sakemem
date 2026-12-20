@@ -14,7 +14,11 @@ import {
 } from "@/lib/records/filter-records";
 import { groupRecordsForTimeline } from "@/lib/records/group-timeline";
 import { analyzeRecords, type RecordAnalysis } from "@/lib/records/analyze-records";
-import { fetchOwnRecordStats } from "@/lib/records/repository";
+import {
+  fetchOwnRecordStats,
+  searchOwnRecords,
+  type ServerSearchResult,
+} from "@/lib/records/repository";
 import { createClient } from "@/lib/supabase/client";
 import type { RecordCategory, SakememRecord } from "@/lib/types/record";
 
@@ -53,6 +57,11 @@ export function TimelineContainer({
 }: TimelineContainerProps) {
   const [supabase] = useState(createClient);
   const [serverStats, setServerStats] = useState<RecordAnalysis | null>(null);
+  const [serverSearch, setServerSearch] = useState<{
+    key: string;
+    result: ServerSearchResult;
+  } | null>(null);
+  const [serverSearching, setServerSearching] = useState(false);
   const [query, setQuery] = useState(initialFilters.query ?? "");
   const [kind, setKind] = useState<RecordKindFilter>(
     initialFilters.kind ?? "all",
@@ -107,22 +116,22 @@ export function TimelineContainer({
   }, [incomingUrl, initialFilters.category, initialFilters.kind, initialFilters.query]);
 
   // デバウンス後のフィルタ状態を URL クエリパラメータへ同期（同一 URL なら呼ばない）
-  useEffect(() => {
-    const newUrl = buildRecordsFilterUrl({
-      query: debouncedQuery,
-      kind,
-      category,
-    });
+  const currentFilterUrl = buildRecordsFilterUrl({
+    query: debouncedQuery,
+    kind,
+    category,
+  });
 
+  useEffect(() => {
     const currentUrl = `${window.location.pathname}${window.location.search}`;
-    if (currentUrl === newUrl) {
-      lastSyncedUrlRef.current = newUrl;
+    if (currentUrl === currentFilterUrl) {
+      lastSyncedUrlRef.current = currentFilterUrl;
       return;
     }
 
-    lastSyncedUrlRef.current = newUrl;
-    window.history.replaceState(null, "", newUrl);
-  }, [debouncedQuery, kind, category]);
+    lastSyncedUrlRef.current = currentFilterUrl;
+    window.history.replaceState(null, "", currentFilterUrl);
+  }, [currentFilterUrl]);
 
   // 51件以上ある場合はサーバー側 RPC から全期間の統計を取得する
   useEffect(() => {
@@ -152,19 +161,59 @@ export function TimelineContainer({
     }),
     [category, debouncedQuery, kind],
   );
+  const isFiltered = hasActiveFilters(activeFilters);
 
-  const { filteredRecords, entries, analysis, isFiltered } = useMemo(() => {
-    const nextFilteredRecords = filterRecords(allRecords, activeFilters);
+  // 51件以上ある場合のフィルタ検索はサーバー側 RPC を優先利用
+  useEffect(() => {
+    if (!hasMore || !isFiltered) {
+      return;
+    }
+
+    let active = true;
+    const timer = window.setTimeout(() => {
+      setServerSearching(true);
+      void searchOwnRecords(supabase, activeFilters)
+        .then((result) => {
+          if (!active) return;
+          setServerSearch(result ? { key: currentFilterUrl, result } : null);
+        })
+        .catch(() => {
+          if (active) {
+            setServerSearch(null);
+          }
+        })
+        .finally(() => {
+          if (active) {
+            setServerSearching(false);
+          }
+        });
+    }, 0);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [activeFilters, currentFilterUrl, hasMore, isFiltered, supabase]);
+
+  const matchedServerSearch =
+    hasMore && isFiltered && serverSearch?.key === currentFilterUrl
+      ? serverSearch.result
+      : null;
+
+  const { filteredRecords, entries, analysis } = useMemo(() => {
+    const nextFilteredRecords = matchedServerSearch
+      ? matchedServerSearch.records
+      : filterRecords(allRecords, activeFilters);
     return {
       filteredRecords: nextFilteredRecords,
       entries: groupRecordsForTimeline(nextFilteredRecords),
       analysis: analyzeRecords(nextFilteredRecords),
-      isFiltered: hasActiveFilters(activeFilters),
     };
-  }, [activeFilters, allRecords]);
+  }, [activeFilters, allRecords, matchedServerSearch]);
 
   const displayAnalysis = !isFiltered && hasMore && serverStats ? serverStats : analysis;
-  const isStatsPartial = hasMore && (isFiltered || !serverStats);
+  const isStatsPartial =
+    hasMore && (isFiltered ? !matchedServerSearch : !serverStats);
 
   const handleClear = () => {
     setQuery("");
@@ -187,14 +236,20 @@ export function TimelineContainer({
 
       <RecordStats analysis={displayAnalysis} isPartial={isStatsPartial} />
 
-      {hasMore ? (
+      {hasMore && !isFiltered ? (
+        <p className="text-sm text-zinc-500">
+          {allRecords.length}件を読み込み済みです。さらに記録を読み込めます。
+        </p>
+      ) : null}
+
+      {hasMore && isFiltered && !matchedServerSearch ? (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-zinc-500">
           <p>
-            {isFiltered
-              ? `読み込み済みの${allRecords.length}件から検索しています。さらに過去記録を読み込むと検索対象が広がります。`
-              : `${allRecords.length}件を読み込み済みです。さらに記録を読み込めます。`}
+            {serverSearching
+              ? "全記録を検索中..."
+              : `読み込み済みの${allRecords.length}件から検索しています。さらに過去記録を読み込むと検索対象が広がります。`}
           </p>
-          {isFiltered && onLoadMore ? (
+          {onLoadMore && !serverSearching ? (
             <Button
               type="button"
               variant="secondary"
@@ -210,7 +265,11 @@ export function TimelineContainer({
 
       {isFiltered ? (
         <p className="text-sm text-zinc-500">
-          {filteredRecords.length}件の記録が見つかりました
+          {matchedServerSearch
+            ? matchedServerSearch.totalCount > matchedServerSearch.records.length
+              ? `全${matchedServerSearch.totalCount}件中、最新の${matchedServerSearch.records.length}件を表示しています`
+              : `${matchedServerSearch.totalCount}件の記録が見つかりました`
+            : `${filteredRecords.length}件の記録が見つかりました`}
         </p>
       ) : null}
 
@@ -224,7 +283,7 @@ export function TimelineContainer({
         <FormMessage variant="error">{loadMoreError}</FormMessage>
       ) : null}
 
-      {hasMore && onLoadMore ? (
+      {!isFiltered && hasMore && onLoadMore ? (
         <div className="flex justify-center pt-2">
           <Button
             type="button"
@@ -235,7 +294,7 @@ export function TimelineContainer({
             {loadingMore ? "読み込み中..." : loadMoreError ? "もう一度読み込む" : "さらに読み込む"}
           </Button>
         </div>
-      ) : allRecords.length > 0 ? (
+      ) : !isFiltered && allRecords.length > 0 ? (
         <p className="text-center text-sm text-zinc-500">
           すべての記録を読み込みました
         </p>

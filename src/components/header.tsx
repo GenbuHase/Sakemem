@@ -14,14 +14,16 @@ export function Header() {
   const { profile } = useProfile();
   const router = useRouter();
   const [signOutPending, setSignOutPending] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
 
   async function handleSignOut() {
     setSignOutPending(true);
+    setSignOutError(null);
     try {
       await signOut();
       router.replace("/login");
     } catch {
-      window.alert("ログアウトに失敗しました。もう一度お試しください。");
+      setSignOutError("ログアウトに失敗しました。もう一度お試しください。");
     } finally {
       setSignOutPending(false);
     }
@@ -53,6 +55,14 @@ export function Header() {
           />
         </nav>
       </div>
+      {signOutError ? (
+        <div
+          role="alert"
+          className="border-t border-red-200 bg-red-50 px-4 py-2 text-center text-xs text-red-700"
+        >
+          {signOutError}
+        </div>
+      ) : null}
     </header>
   );
 }

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { deleteAccount } from "@/app/actions/profiles";
 import { useAuth } from "@/components/providers/auth-provider";
+import { ThemeSettingsControl } from "@/components/theme/theme-settings-control";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 import { TextInput } from "@/components/ui/inputs";
@@ -177,6 +178,13 @@ export function AccountSettingsPageContent() {
               {user?.email ?? "—"}
             </span>
           </p>
+        </SectionCard>
+
+        <SectionCard
+          title="表示テーマ"
+          description="ライト・ダーク・システム設定から選択できます。"
+        >
+          <ThemeSettingsControl />
         </SectionCard>
 
         <SectionCard title="パスワード変更">

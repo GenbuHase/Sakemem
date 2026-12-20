@@ -1,9 +1,115 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: light;
-  --background: #fafafa;
-  --foreground: #18181b;
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  --bg-light: #fafafa;
+  --bg-dark: #09090b;
+  --fg-light: #18181b;
+  --fg-dark: #f4f4f5;
+
+  --surface-white-light: #ffffff;
+  --surface-white-dark: #18181b;
+
+  --background: var(--bg-light);
+  --foreground: var(--fg-light);
+  --color-white: var(--surface-white-light);
+  --color-zinc-50: #fafafa;
+  --color-zinc-100: #f4f4f5;
+  --color-zinc-200: #e4e4e7;
+  --color-zinc-300: #d4d4d8;
+  --color-zinc-400: #a1a1aa;
+  --color-zinc-500: #71717a;
+  --color-zinc-600: #52525b;
+  --color-zinc-700: #3f3f46;
+  --color-zinc-800: #27272a;
+  --color-zinc-900: #18181b;
+  --color-zinc-950: #09090b;
+
+  /* light-dark() 非対応ブラウザ向けフォールバック */
+  @media (prefers-color-scheme: dark) {
+    --background: var(--bg-dark);
+    --foreground: var(--fg-dark);
+    --color-white: var(--surface-white-dark);
+    --color-zinc-50: #0f0f12;
+    --color-zinc-100: #27272a;
+    --color-zinc-200: #3f3f46;
+    --color-zinc-300: #52525b;
+    --color-zinc-400: #71717a;
+    --color-zinc-500: #a1a1aa;
+    --color-zinc-600: #d4d4d8;
+    --color-zinc-700: #e4e4e7;
+    --color-zinc-800: #f4f4f5;
+    --color-zinc-900: #fafafa;
+    --color-zinc-950: #ffffff;
+    --color-amber-50: #2b1d07;
+    --color-amber-100: #3e2809;
+    --color-amber-200: #6b430d;
+    --color-amber-600: #f59e0b;
+    --color-amber-700: #fbbf24;
+    --color-amber-800: #fcd34d;
+    --color-amber-900: #fde68a;
+    --color-amber-950: #fef3c7;
+    --color-emerald-50: #07271c;
+    --color-emerald-100: #0b3a29;
+    --color-emerald-200: #146346;
+    --color-emerald-600: #34d399;
+    --color-emerald-700: #6ee7b7;
+    --color-emerald-800: #a7f3d0;
+    --color-red-50: #2c0b0e;
+    --color-red-100: #451217;
+    --color-red-200: #7f1d1d;
+    --color-red-600: #f87171;
+    --color-red-700: #fca5a5;
+  }
+
+  /* モダンブラウザ: 手動切替と OS 設定の両方に自動追従 */
+  @supports (color: light-dark(white, black)) {
+    --background: light-dark(var(--bg-light), var(--bg-dark));
+    --foreground: light-dark(var(--fg-light), var(--fg-dark));
+    --color-white: light-dark(var(--surface-white-light), var(--surface-white-dark));
+    --color-zinc-50: light-dark(#fafafa, #0f0f12);
+    --color-zinc-100: light-dark(#f4f4f5, #27272a);
+    --color-zinc-200: light-dark(#e4e4e7, #3f3f46);
+    --color-zinc-300: light-dark(#d4d4d8, #52525b);
+    --color-zinc-400: light-dark(#a1a1aa, #71717a);
+    --color-zinc-500: light-dark(#71717a, #a1a1aa);
+    --color-zinc-600: light-dark(#52525b, #d4d4d8);
+    --color-zinc-700: light-dark(#3f3f46, #e4e4e7);
+    --color-zinc-800: light-dark(#27272a, #f4f4f5);
+    --color-zinc-900: light-dark(#18181b, #fafafa);
+    --color-zinc-950: light-dark(#09090b, #ffffff);
+    --color-amber-50: light-dark(#fffbeb, #2b1d07);
+    --color-amber-100: light-dark(#fef3c7, #3e2809);
+    --color-amber-200: light-dark(#fde68a, #6b430d);
+    --color-amber-600: light-dark(#d97706, #f59e0b);
+    --color-amber-700: light-dark(#b45309, #fbbf24);
+    --color-amber-800: light-dark(#92400e, #fcd34d);
+    --color-amber-900: light-dark(#78350f, #fde68a);
+    --color-amber-950: light-dark(#451a03, #fef3c7);
+    --color-emerald-50: light-dark(#ecfdf5, #07271c);
+    --color-emerald-100: light-dark(#d1fae5, #0b3a29);
+    --color-emerald-200: light-dark(#a7f3d0, #146346);
+    --color-emerald-600: light-dark(#059669, #34d399);
+    --color-emerald-700: light-dark(#047857, #6ee7b7);
+    --color-emerald-800: light-dark(#065f46, #a7f3d0);
+    --color-red-50: light-dark(#fef2f2, #2c0b0e);
+    --color-red-100: light-dark(#fee2e2, #451217);
+    --color-red-200: light-dark(#fecaca, #7f1d1d);
+    --color-red-600: light-dark(#dc2626, #f87171);
+    --color-red-700: light-dark(#b91c1c, #fca5a5);
+
+    accent-color: light-dark(#18181b, #e4e4e7);
+    scrollbar-color: light-dark(#a1a1aa, #52525b) light-dark(#f4f4f5, #18181b);
+  }
 }
 
 @theme inline {
@@ -27,7 +133,7 @@
   }
 
   ::selection {
-    background-color: rgb(24 24 27 / 0.12);
+    background-color: color-mix(in srgb, var(--foreground) 16%, transparent);
   }
 }
 

@@ -27,6 +27,8 @@ type DrinkIdentityFieldsProps = {
   producerPlaceholder?: string;
   subInfoPlaceholder?: string;
   nameRequired?: boolean;
+  nameSuggestions?: readonly string[];
+  producerSuggestions?: readonly string[];
 };
 
 export function DrinkIdentityFields({
@@ -48,8 +50,12 @@ export function DrinkIdentityFields({
   producerPlaceholder = "蔵元名、ビールメーカー など",
   subInfoPlaceholder = "スタイル、生産地 など",
   nameRequired = true,
+  nameSuggestions = [],
+  producerSuggestions = [],
 }: DrinkIdentityFieldsProps) {
   const listboxId = useId();
+  const nameListId = useId();
+  const producerListId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const [name, setName] = useState(defaultName);
   const [producer, setProducer] = useState(defaultProducer);
@@ -124,6 +130,7 @@ export function DrinkIdentityFields({
             onKeyDown={suggestions.handleKeyDown}
             placeholder={namePlaceholderText}
             autoComplete="off"
+            list={!enableSakeSuggest && nameSuggestions.length > 0 ? nameListId : undefined}
             role={enableSakeSuggest ? "combobox" : undefined}
             aria-autocomplete={enableSakeSuggest ? "list" : undefined}
             aria-expanded={enableSakeSuggest ? suggestions.isOpen : undefined}
@@ -179,16 +186,34 @@ export function DrinkIdentityFields({
         ) : null}
       </div>
 
+      {!enableSakeSuggest && nameSuggestions.length > 0 ? (
+        <datalist id={nameListId}>
+          {nameSuggestions.map((item) => (
+            <option key={item} value={item} />
+          ))}
+        </datalist>
+      ) : null}
+
       {showProducer ? (
-        <TextInput
-          id={producerId}
-          name={producerField}
-          label={producerLabel}
-          maxLength={RECORD_FIELD_MAX_LENGTHS.producer}
-          value={producer}
-          onChange={(event) => setProducer(event.target.value)}
-          placeholder={producerPlaceholderText}
-        />
+        <>
+          <TextInput
+            id={producerId}
+            name={producerField}
+            label={producerLabel}
+            maxLength={RECORD_FIELD_MAX_LENGTHS.producer}
+            list={producerSuggestions.length > 0 ? producerListId : undefined}
+            value={producer}
+            onChange={(event) => setProducer(event.target.value)}
+            placeholder={producerPlaceholderText}
+          />
+          {producerSuggestions.length > 0 ? (
+            <datalist id={producerListId}>
+              {producerSuggestions.map((item) => (
+                <option key={item} value={item} />
+              ))}
+            </datalist>
+          ) : null}
+        </>
       ) : null}
 
       <TextInput
